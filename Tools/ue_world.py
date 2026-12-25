@@ -26,9 +26,15 @@ T = 8; W = 1024 / T
 for i in range(T):
     for j in range(T): static(f"Ground_{i}_{j}", -512 + W * (i + .5), -512 + W * (j + .5), 0, 0, 0, 0, 1, "Sol").static_mesh_component.set_material(0, unreal.load_asset("/Game/Materials/M_Terrain"))
 NOCOL = {"CableSpan", "CableFall", "WorldShard", "Vortex"}
+# The gaps between the paving stones could hold a character: a smooth hidden floor carries everybody instead.
+FLOORS = {"Plaza": ("Cube", 10, 10, .12), "PlazaRound": ("Cylinder", 42, 42, .14), "PlazaTomb": ("Cylinder", 46, 46, .14), "PlazaMetal": ("Cylinder", 48.4, 48.4, .14)}
 for o in D["statics"]:
     a = static(*o)
-    if a and o[0] in NOCOL: a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); a.static_mesh_component.set_editor_property("can_ever_affect_navigation", False)
+    if a and o[0] in FLOORS:
+        kind, sx, sy, top = FLOORS[o[0]]
+        f = put(unreal.StaticMeshActor, o[1], o[2], o[3] + top - .5, o[5], name=f"Sol_{o[0]}", folder="Decor"); f.static_mesh_component.set_static_mesh(unreal.load_asset(f"/Engine/BasicShapes/{kind}")); f.set_actor_scale3d(V(sx, sy, 1)); f.set_actor_hidden_in_game(True)
+        f.static_mesh_component.set_editor_property("cast_shadow", False)
+    if a and (o[0] in NOCOL or o[0] in FLOORS): a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION); a.static_mesh_component.set_editor_property("can_ever_affect_navigation", False)
 for n, items in D["scatter"].items():
     k = mesh(n)
     if not k: continue

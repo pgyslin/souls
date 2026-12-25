@@ -21,6 +21,7 @@ void USutureBot::BeginPlay()
 	const TCHAR* Cmd = FCommandLine::Get();
 	FParse::Value(Cmd, TEXT("SutureBotBoss="), BossTest);
 	FParse::Value(Cmd, TEXT("SutureBotLevel="), Levels);
+	FParse::Value(Cmd, TEXT("SutureBotFrom="), StartAt);
 	FParse::Value(Cmd, TEXT("SutureBotTime="), MaxTime);
 	FParse::Value(Cmd, TEXT("SutureShots="), ShotEvery);
 	FParse::Value(Cmd, TEXT("SutureBotSkill="), Skill);
@@ -59,7 +60,7 @@ bool USutureBot::TakePictures(float Dt)
 	return true;
 }
 
-ASutureCharacter* USutureBot::FindEnemy(const ASuturePlayer* P) const
+ASutureCharacter* USutureBot::FindEnemy(ASuturePlayer* P)
 {
 	ASutureCharacter* Best = nullptr;
 	float BestD = 1300.f;
@@ -67,9 +68,19 @@ ASutureCharacter* USutureBot::FindEnemy(const ASuturePlayer* P) const
 	{
 		if (!It->IsAlive() || It->IsHidden()) continue;
 		const bool bBoss = It->GetRow() && It->GetRow()->bBoss;
-		if (It->bDormant) continue;
+		if (It->bDormant || Ignored.Contains(*It)) continue;
+		FHitResult Wall;
+		if (!bBoss && *It != Foe && GetWorld()->LineTraceSingleByObjectType(Wall, P->GetAimLocation(), It->GetAimLocation(), FCollisionObjectQueryParams(ECC_WorldStatic))) continue;
 		const float D = FVector::Dist(It->GetActorLocation(), P->GetActorLocation()) * (bBoss ? 0.4f : 1.f);
 		if (D < BestD) { BestD = D; Best = *It; }
+	}
+	// Give up on an enemy that neither side can reach.
+	if (Best && (Best != Foe || Best->Health != FoeHealth)) { Foe = Best; FoeHealth = Best->Health; FoeSince = Age; }
+	else if (Best && Age - FoeSince > 25.f && !Cast<ASutureEnemy>(Best)->GetRow()->bBoss)
+	{
+		UE_LOG(LogSuture, Display, TEXT("[BOT] Gives up on %s at %s"), *Cast<ASutureEnemy>(Best)->EnemyId.ToString(), *Best->GetActorLocation().ToCompactString());
+		Ignored.Add(Best);
+		return nullptr;
 	}
 	return Best;
 }
@@ -130,6 +141,37 @@ void USutureBot::Explore(ASuturePlayer* P, float Dt)
 		return;
 	}
 	if (Waypoint >= Route->Points.Num()) return;
+	if (StartAt > 0)
+	{
+		// Starts part of the way along, with the seals met before that point broken.
+		Waypoint = FMath::Min(StartAt, Route->Points.Num() - 1);
+		StartAt = 0;
+		ProgressAt = Age;
+		for (int32 i = 0; i < Waypoint; ++i) if (Route->Goals[i] > 0) GetWorld()->GetGameState<ASutureGameState>()->Seals |= 1 << Route->Goals[i];
+		for (TActorIterator<ASuturePlayer> It(GetWorld()); It; ++It) It->TeleportTo(Route->Points[Waypoint] + FVector(0, 0, 200), It->GetActorRotation(), false, true);
+		return;
+	}
+	if (bWasDead)
+	{
+		// Back at an anchor: rejoin the route at the closest point already visited.
+		bWasDead = false;
+		float Best = MAX_flt;
+		for (int32 i = 0, Last = Waypoint; i <= Last; ++i)
+		{
+			const float D = FVector::Dist2D(Route->Points[i], P->GetActorLocation());
+			if (D < Best + 100.f) { Best = FMath::Min(Best, D); Waypoint = i; }
+		}
+		ProgressAt = Age;
+		UE_LOG(LogSuture, Display, TEXT("[BOT] Rejoins the route at waypoint %d"), Waypoint);
+	}
+	if (GS->bInCombat) ProgressAt = FMath::Max(ProgressAt, Age - 30.f);
+	if (Age - ProgressAt > 60.f)
+	{
+		ProgressAt = Age;
+		++Teleports;
+		UE_LOG(LogSuture, Warning, TEXT("[BOT] Stuck at %s, moved to waypoint %d"), *P->GetActorLocation().ToCompactString(), Waypoint);
+		P->TeleportTo(Route->Points[Waypoint] + FVector(0, 0, 150), P->GetActorRotation(), false, true);
+	}
 	const FVector To = Route->Points[Waypoint];
 	const int32 Goal = Route->Goals.IsValidIndex(Waypoint) ? Route->Goals[Waypoint] : 0;
 	const float D = FVector::Dist2D(To, P->GetActorLocation());
@@ -137,6 +179,7 @@ void USutureBot::Explore(ASuturePlayer* P, float Dt)
 	{
 		if (Goal > 0 && !GS->HasSeal(Goal)) return;
 		++Waypoint;
+		ProgressAt = Age;
 		UE_LOG(LogSuture, Display, TEXT("[BOT] Waypoint %d/%d"), Waypoint, Route->Points.Num());
 		if (ASutureAnchor* A = P->FindAnchor(); A && !GS->bInCombat) P->Interact();
 		return;
@@ -270,10 +313,10 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 	if (Age > NextLog)
 	{
 		NextLog = Age + 10.f;
-		UE_LOG(LogSuture, Display, TEXT("[BOT] t=%.0f %s hp=%.0f/%.0f st=%.0f fo=%.0f flasks=%d pos=%s boss=%s %.0f/%.0f combat=%d party=%d deaths=%d attacks=%d fps=%.1f"),
+		UE_LOG(LogSuture, Display, TEXT("[BOT] t=%.0f %s hp=%.0f/%.0f st=%.0f fo=%.0f flasks=%d pos=%s boss=%s %.0f/%.0f combat=%d party=%d deaths=%d attacks=%d fps=%.1f foe=%s"),
 			Age, *PS->Profile.Class.ToString(), P->Health, P->MaxHealth, P->Stamina, P->Focus, P->Flasks, *P->GetActorLocation().ToCompactString(),
 			GS->ActiveBoss ? *GS->ActiveBoss->EnemyId.ToString() : TEXT("-"), GS->ActiveBoss ? GS->ActiveBoss->Health : 0.f, GS->ActiveBoss ? GS->ActiveBoss->MaxHealth : 0.f,
-			GS->bInCombat, GS->PartySize, PS->Deaths, UsedAttacks.Num(), FrameTime > 0.f ? Frames / FrameTime : 0.f);
+			GS->bInCombat, GS->PartySize, PS->Deaths, UsedAttacks.Num(), FrameTime > 0.f ? Frames / FrameTime : 0.f, *GetNameSafe(Foe.Get()));
 	}
 	const bool bWon = BossTest > 0 ? GS->HasSeal(BossTest) && Age > 15.f : GS->bVictory;
 	if (!bEnded && (bWon || (MaxTime > 0.f && Age > MaxTime)))
@@ -281,8 +324,8 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 		bEnded = true;
 		TArray<FString> Used;
 		for (const FName N : UsedAttacks) Used.Add(N.ToString());
-		UE_LOG(LogSuture, Display, TEXT("[RESULT] won=%d class=%s boss=%d time=%.0f deaths=%d party=%d fps=%.1f worst=%.0fms attacks=%s"), bWon, *PS->Profile.Class.ToString(), BossTest, Age, PS->Deaths, GS->PartySize,
-			FrameTime > 0.f ? Frames / FrameTime : 0.f, WorstFrame * 1000.f, *FString::Join(Used, TEXT(",")));
+		UE_LOG(LogSuture, Display, TEXT("[RESULT] won=%d class=%s boss=%d time=%.0f deaths=%d party=%d fps=%.1f worst=%.0fms moved=%d attacks=%s"), bWon, *PS->Profile.Class.ToString(), BossTest, Age, PS->Deaths, GS->PartySize,
+			FrameTime > 0.f ? Frames / FrameTime : 0.f, WorstFrame * 1000.f, Teleports, *FString::Join(Used, TEXT(",")));
 		MaxTime = Age + 4.f;
 		return;
 	}
@@ -291,7 +334,7 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 		if (Age > MaxTime) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, true);
 		return;
 	}
-	if (!P->IsAlive()) return;
+	if (!P->IsAlive()) { bWasDead = true; return; }
 	if (P->GetLocalAction().Type == ESutureActionType::Rest) { P->Interact(); return; }
 	if (ASutureCharacter* E = FindEnemy(P)) Fight(P, E, Dt);
 	else

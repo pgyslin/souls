@@ -290,6 +290,18 @@ void ASutureCharacter::Tick(float Dt)
 	const float Scale = IsSlowed() ? 0.45f : 1.f;
 	HitFlash = FMath::Max(0.f, HitFlash - Dt * 5.f);
 
+	if (HasAuthority() && IsAlive())
+	{
+		const bool bWedged = GetCharacterMovement()->IsFalling() && GetVelocity().SizeSquared() < FMath::Square(40.f);
+		WedgedTime = bWedged ? WedgedTime + Dt : 0.f;
+		if (WedgedTime > 0.6f)
+		{
+			WedgedTime = 0.f;
+			UE_LOG(LogSuture, Display, TEXT("[WEDGED] %s freed at %s"), *GetName(), *GetActorLocation().ToCompactString());
+			LaunchCharacter(GetActorForwardVector() * 260.f + FVector(0, 0, 330), true, true);
+		}
+	}
+
 	if (IsBusy())
 	{
 		const float Before = ActionElapsed;

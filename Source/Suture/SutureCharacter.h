@@ -126,6 +126,8 @@ protected:
 	FSutureAction LocalAction;
 	const FSutureAttackRow* CurrentAttack = nullptr;
 	float ActionElapsed = 0.f;
+	/** Time spent wedged between two edges: falling without moving. */
+	float WedgedTime = 0.f;
 	bool bStruck = false;
 	float PoiseDelay = 0.f;
 	float StaminaDelay = 0.f;

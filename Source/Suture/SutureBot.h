@@ -12,6 +12,7 @@ class ASuturePlayer;
  * -SutureBot              enable
  * -SutureBotBoss=N        the host moves the party to boss arena N at the start
  * -SutureBotLevel=N       points put in each attribute
+ * -SutureBotFrom=N       start at point N of the route
  * -SutureBotTime=S        quit after S seconds
  * -SutureShots=S          take a screenshot every S seconds
  * -SutureBotSkill=0..1    chance to react to an incoming blow
@@ -32,10 +33,11 @@ private:
 	void Fight(ASuturePlayer* P, ASutureCharacter* Enemy, float Dt);
 	void Explore(ASuturePlayer* P, float Dt);
 	void Walk(ASuturePlayer* P, const FVector& To, float Dt);
-	ASutureCharacter* FindEnemy(const ASuturePlayer* P) const;
+	ASutureCharacter* FindEnemy(ASuturePlayer* P);
 
 	int32 BossTest = 0;
 	int32 Levels = 0;
+	int32 StartAt = 0;
 	float MaxTime = 0.f;
 	float ShotEvery = 0.f;
 	float NextShot = 8.f;
@@ -49,6 +51,14 @@ private:
 	float Side = 1.f;
 	uint8 Reacted = 0;
 	int32 Waypoint = 0;
+	/** Enemies that could not be reached or hurt for a while. */
+	TSet<TWeakObjectPtr<ASutureCharacter>> Ignored;
+	TWeakObjectPtr<ASutureCharacter> Foe;
+	float FoeHealth = 0.f;
+	float FoeSince = 0.f;
+	float ProgressAt = 0.f;
+	int32 Teleports = 0;
+	bool bWasDead = false;
 	bool bReady = false;
 	bool bEnded = false;
 	int32 Frames = 0;
