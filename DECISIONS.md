@@ -17,3 +17,10 @@
 - L'arc se porte dans la main principale ; l'animation est inversée en conséquence.
 - XGEController et les modules MCP sont désactivés pour les compilations et les tests automatiques.
 - L'identité Git est locale au dépôt. Aucun envoi vers un serveur distant.
+- Police des titres : Cinzel (https://github.com/google/fonts, licence SIL OFL, texte dans `Content/UI/Fonts/Cinzel-OFL.txt`). Le texte courant garde Roboto, fournie avec le moteur.
+- Interface agrandie de 40 % (`ApplicationScale`), pour rester lisible en 1080p.
+- Arbres morts, touffes d'herbe et fougères assemblés par `Tools/blender/flora.py`, à partir des textures CC0 de Poly Haven.
+- Coop : la progression de la région (sceaux, ancres) appartient à l'hôte ; chaque joueur garde son personnage, ses niveaux et ses éclats.
+- Difficulté Dur par défaut : dégâts 130 %, vie 110 %, fenêtre de parade 0,17 s. Les trois valeurs se règlent séparément dans le menu.
+- Équilibrage mesuré par des robots de test (`Tools/classes.sh`) : ils donnent un ordre de grandeur, pas le ressenti d'un vrai joueur.
+- L'introduction se lance seule au premier démarrage et reste visible depuis le menu.
