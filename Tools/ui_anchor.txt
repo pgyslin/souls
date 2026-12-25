@@ -1,4 +1,6 @@
 wait 4
+tap SpaceBar
+wait 1
 click Continuer
 wait 9
 tap E

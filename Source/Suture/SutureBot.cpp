@@ -372,7 +372,7 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 		for (APlayerState* Any : GS->PlayerArray)
 		{
 			ASuturePlayerState* S = Cast<ASuturePlayerState>(Any);
-			if (!S || !S->bReady || S->Profile.Vitality >= Levels) continue;
+			if (!S || !S->bReady || S->Profile.Vitality == Levels) continue;
 			S->Profile.Vitality = S->Profile.Endurance = S->Profile.Power = S->Profile.Will = Levels;
 			if (ASuturePlayer* B = Cast<ASuturePlayer>(S->GetPawn())) B->ApplyProfile(true);
 		}

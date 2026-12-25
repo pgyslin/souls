@@ -172,9 +172,12 @@ void USutureGameInstance::FindLanGames(TFunction<void(const TArray<FSutureLanGam
 	Sessions->ClearOnFindSessionsCompleteDelegate_Handle(SearchHandle);
 	SearchHandle = Sessions->AddOnFindSessionsCompleteDelegate_Handle(FOnFindSessionsCompleteDelegate::CreateWeakLambda(this, [this, Done](bool)
 	{
+		// Clearing the delegate below destroys this lambda and what it captured, so work on copies.
+		const TFunction<void(const TArray<FSutureLanGame>&)> Report = Done;
+		const TSharedPtr<FOnlineSessionSearch> Result = Search;
 		TArray<FSutureLanGame> Out;
 		IOnlineSessionPtr S = Online::GetSessionInterface(GetWorld());
-		for (const FOnlineSessionSearchResult& R : Search->SearchResults)
+		if (Result) for (const FOnlineSessionSearchResult& R : Result->SearchResults)
 		{
 			FSutureLanGame G;
 			R.Session.SessionSettings.Get(FName("SUTURE_NAME"), G.Name);
@@ -182,7 +185,7 @@ void USutureGameInstance::FindLanGames(TFunction<void(const TArray<FSutureLanGam
 			if (S.IsValid() && S->GetResolvedConnectString(R, NAME_GamePort, G.Address)) Out.Add(G);
 		}
 		if (S.IsValid()) S->ClearOnFindSessionsCompleteDelegate_Handle(SearchHandle);
-		Done(Out);
+		Report(Out);
 	}));
 	Sessions->FindSessions(0, Search.ToSharedRef());
 }
@@ -204,7 +207,8 @@ void USutureGameInstance::BackToMenu()
 
 void USutureGameInstance::OnNetworkFailure(UWorld*, UNetDriver*, ENetworkFailure::Type Type, const FString& Error)
 {
-	LastError = FString::Printf(TEXT("Connexion perdue : %s"), ENetworkFailure::ToString(Type));
+	if (Type == ENetworkFailure::PendingConnectionFailure) LastError = Error;
+	else if (LastError.IsEmpty()) LastError = TEXT("La connexion avec l'hôte est perdue.");
 	UE_LOG(LogSuture, Warning, TEXT("Network failure %s: %s"), ENetworkFailure::ToString(Type), *Error);
 }
 

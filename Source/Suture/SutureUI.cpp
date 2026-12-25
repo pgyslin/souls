@@ -260,6 +260,9 @@ public:
 	void Construct(const FArguments&, ASuturePlayerController* InPC) { PC = InPC; SetCanTick(true); }
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(1920, 1080); }
 	virtual bool SupportsKeyboardFocus() const override { return true; }
+	// Clicks beside the buttons stop here, or the game view would capture the mouse.
+	virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
+	virtual FReply OnMouseButtonUp(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
 	virtual void Tick(const FGeometry& G, const double Now, const float Dt) override { Invalidate(EInvalidateWidgetReason::Paint); }
 
 	virtual FReply OnKeyDown(const FGeometry&, const FKeyEvent& E) override
@@ -332,6 +335,9 @@ public:
 	}
 
 	virtual bool SupportsKeyboardFocus() const override { return true; }
+	// Clicks beside the buttons stop here, or the game view would capture the mouse.
+	virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
+	virtual FReply OnMouseButtonUp(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
 	virtual FReply OnFocusReceived(const FGeometry&, const FFocusEvent& E) override
 	{
 		return First.IsValid() ? FReply::Handled().SetUserFocus(First.ToSharedRef(), E.GetCause()) : FReply::Unhandled();

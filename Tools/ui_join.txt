@@ -1,4 +1,6 @@
 wait 4
+tap SpaceBar
+wait 1
 click Rejoindre des amis
 wait .6
 click Chercher sur le réseau local

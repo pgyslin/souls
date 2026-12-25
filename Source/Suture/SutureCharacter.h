@@ -128,6 +128,7 @@ protected:
 	float ActionElapsed = 0.f;
 	/** Time spent wedged between two edges: falling without moving. */
 	float WedgedTime = 0.f;
+	FVector WedgedAt = FVector::ZeroVector;
 	bool bStruck = false;
 	float PoiseDelay = 0.f;
 	float StaminaDelay = 0.f;

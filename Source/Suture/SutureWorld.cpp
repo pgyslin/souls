@@ -3,6 +3,7 @@
 #include "SutureFx.h"
 #include "SutureGame.h"
 #include "SuturePlayer.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -33,6 +34,11 @@ ASutureAnchor::ASutureAnchor()
 	Core->SetupAttachment(Mesh);
 	Core->SetRelativeLocation(FVector(0, 0, 215));
 	Core->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Blocker = CreateDefaultSubobject<UCapsuleComponent>("Blocker");
+	Blocker->SetupAttachment(Mesh);
+	Blocker->SetCapsuleSize(55.f, 220.f);
+	Blocker->SetRelativeLocation(FVector(0, 0, 200));
+	Blocker->SetCollisionProfileName("BlockAll");
 	Light = MakeLight(this, Mesh);
 	Light->SetRelativeLocation(FVector(0, 0, 215));
 	Light->SetLightColor(FLinearColor(1.f, 0.62f, 0.25f));
@@ -48,6 +54,7 @@ void ASutureAnchor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 
 void ASutureAnchor::Tick(float Dt)
 {
+	if (Mesh->GetCollisionEnabled() != ECollisionEnabled::NoCollision) Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Super::Tick(Dt);
 	const float T = GetWorld()->GetTimeSeconds();
 	Light->SetIntensity((bLit ? 60.f : 6.f) * (1.f + 0.12f * FMath::Sin(T * 2.1f)));

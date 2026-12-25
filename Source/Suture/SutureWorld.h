@@ -27,6 +27,8 @@ public:
 	UPROPERTY(Replicated) bool bLit = false;
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite) TObjectPtr<UStaticMeshComponent> Mesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite) TObjectPtr<UStaticMeshComponent> Core;
+	/** Smooth shape that stands for the whole device, so that nobody gets caught between its blades. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class UCapsuleComponent> Blocker;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Light;
 };
 

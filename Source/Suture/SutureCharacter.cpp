@@ -292,7 +292,9 @@ void ASutureCharacter::Tick(float Dt)
 
 	if (HasAuthority() && IsAlive())
 	{
-		const bool bWedged = GetCharacterMovement()->IsFalling() && GetVelocity().SizeSquared() < FMath::Square(40.f);
+		// A real fall or jump leaves this small sphere at once.
+		const bool bWedged = GetCharacterMovement()->IsFalling() && FVector::DistSquared(GetActorLocation(), WedgedAt) < FMath::Square(30.f);
+		if (!bWedged) WedgedAt = GetActorLocation();
 		WedgedTime = bWedged ? WedgedTime + Dt : 0.f;
 		if (WedgedTime > 0.6f)
 		{

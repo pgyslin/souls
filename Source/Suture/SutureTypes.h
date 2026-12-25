@@ -241,5 +241,5 @@ struct FSutureProfile
 	UPROPERTY() int32 Shards = 0;
 
 	int32 Level() const { return 1 + Vitality + Endurance + Power + Will; }
-	int32 NextCost() const { return FMath::RoundToInt(90.f * FMath::Pow(1.17f, float(Level() - 1))); }
+	int32 NextCost() const { return FMath::RoundToInt(70.f * FMath::Pow(1.1f, float(Level() - 1))); }
 };
