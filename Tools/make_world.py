@@ -104,6 +104,9 @@ for i in range(-4, 5):
         if abs(x - nx) > 5 and math.hypot(x - nx, y - cy) > 25 and all(math.hypot(x - a, y - b) > c + 1 for a, b, c in keep if c < 20): put(f"Tomb{rng.choice([1, 1, 1, 2, 3])}", x, y, rng.uniform(-8, 8), z=ZN, r=1.3)
 [brazier(nx + x, ny + y) for x, y in ((-5, 36), (5, 36), (-6, 6), (6, 6), (-6, -18), (6, -18), (-9, -72), (9, -72))]; [flame(nx + s * 26, cy + 18 * k, 3, "void", 40, 14, False) for s in (-1, 1) for k in (-1, 1)]; [foe(*p) for p in (("Husk", nx - 2, ny + 24, 90), ("Husk", nx + 9, ny + 14, 90), ("Husk", nx - 11, ny + 8, 90), ("Soldat", nx + 3, ny + 2, 90), ("Brute", nx, ny - 14, 90), ("Arbaletrier", nx - 14, ny - 8, 90), ("Husk", -40, -40, 90), ("Soldat", -36, -86, 90), ("Drone", -62, -130, 90), ("Husk", -82, -160, 90))]
 # 6. The maw of Ouroth
+def glow(x, y, r, c, i):  # Lights high above an arena, so that fights stay readable.
+    for k in range(3): a = 2.1 * k + .6; flame(x + r * math.cos(a), y + r * math.sin(a), 10, c, i, 42, False)
+glow(300, 60, 15, "arc", 420); glow(nx, cy, 15, "void", 160); glow(*MAW, 18, "void", 420); glow(fx - 14, fy, 13, "gold", 160)
 mx, my = MAW; arena("Ouroth", 4, mx, my, 28, 130, True); anchor("Gueule", "Gueule d'Ouroth", 156, -206)
 for i in range(16): a = 2 * math.pi * i / 16; dgap = abs((math.degrees(a) - 124 + 540) % 360 - 180); dgap > 16 and put("RibArch", mx + 40 * math.cos(a), my + 40 * math.sin(a), math.degrees(a) , z=ZM - 1, s=rng.uniform(.95, 1.3), r=4)
 for i in range(30): a = 2 * math.pi * (i + rng.uniform(0, .7)) / 30; d = rng.uniform(33, 38); abs((math.degrees(a) - 124 + 540) % 360 - 180) > 15 and put("Tooth", mx + d * math.cos(a), my + d * math.sin(a), math.degrees(a) + 90, z=ZM - .5, s=rng.uniform(.45, .95), r=1.5)

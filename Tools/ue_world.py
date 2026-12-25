@@ -82,7 +82,7 @@ if mesh("Vortex"): v.weapon.set_static_mesh(mesh("Vortex")); v.weapon.set_materi
 # Light: a low sun behind the fortress, thick haze.
 MV = unreal.ComponentMobility.MOVABLE
 s = put(unreal.DirectionalLight, 0, 0, 200, 38, -17, name="Soleil", folder="Lumieres").light_component; s.set_mobility(MV); s.set_intensity(6.); s.set_light_color(unreal.LinearColor(1, .80, .62)); s.set_editor_property("volumetric_scattering_intensity", 1.3); s.set_editor_property("atmosphere_sun_light", True); s.set_editor_property("light_source_angle", 1.2)
-k = put(unreal.SkyLight, 0, 0, 200, folder="Lumieres").light_component; k.set_mobility(MV); k.set_editor_property("real_time_capture", True); k.set_intensity(1.7); k.set_light_color(unreal.LinearColor(.78, .88, 1))
+k = put(unreal.SkyLight, 0, 0, 200, folder="Lumieres").light_component; k.set_mobility(MV); k.set_editor_property("real_time_capture", True); k.set_intensity(2.6); k.set_light_color(unreal.LinearColor(.78, .88, 1))
 put(unreal.SkyAtmosphere, 0, 0, 0, folder="Lumieres"); put(unreal.VolumetricCloud, 0, 0, 0, folder="Lumieres")
 f = put(unreal.ExponentialHeightFog, 0, 0, -10, folder="Lumieres").component; f.set_editor_property("fog_density", .022); f.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(.020, .027, .036)); f.set_editor_property("fog_height_falloff", .06); f.set_editor_property("enable_volumetric_fog", True); f.set_editor_property("volumetric_fog_scattering_distribution", .55); f.set_editor_property("volumetric_fog_extinction_scale", 1.1); f.set_editor_property("volumetric_fog_distance", 9000); f.set_editor_property("fog_max_opacity", .92)
 p = put(unreal.PostProcessVolume, 0, 0, 0, folder="Lumieres"); p.set_editor_property("unbound", True); q = p.get_editor_property("settings")

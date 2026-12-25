@@ -131,7 +131,7 @@ void ASutureArena::Tick(float Dt)
 		if (FApp::CanEverRender())
 		{
 			Wall->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/FX/SM_Barrier.SM_Barrier"), nullptr, LOAD_NoWarn | LOAD_Quiet));
-			Wall->SetRelativeScale3D(FVector(Radius / 100.f, Radius / 100.f, 14.f));
+			Wall->SetRelativeScale3D(FVector(Radius / 100.f, Radius / 100.f, 9.f));
 			if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/FX/M_Barrier.M_Barrier"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 			{
 				WallMat = UMaterialInstanceDynamic::Create(M, this);

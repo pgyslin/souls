@@ -123,6 +123,7 @@ void ASutureProp::BeginPlay()
 {
 	Super::BeginPlay();
 	Start = GetActorTransform();
+	if (!Mesh->GetSkeletalMeshAsset()) Weapon->AttachToComponent(RootComponent, FAttachmentTransformRules::KeepRelativeTransform);
 	if (!Anim) return;
 	Mesh->PlayAnimation(Anim, true);
 	Mesh->SetPlayRate(Rate);

@@ -218,7 +218,7 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 	if (ShotEvery > 0.f && Age > NextShot && FApp::CanEverRender())
 	{
 		NextShot = Age + ShotEvery;
-		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/bot_%s_%04d.png"), PS ? *PS->Profile.Class.ToString() : TEXT("x"), int32(Age)), true, false);
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/bot_%s_%04d.png"), P && PS ? *PS->Profile.Class.ToString() : TEXT("x"), int32(Age)), true, false);
 	}
 	if (!P || !GS || !PS) return;
 

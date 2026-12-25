@@ -558,6 +558,7 @@ void ASuturePlayerController::BeginPlay()
 		return;
 	}
 	OpenScreen(ESutureScreen::Main);
+	if (GI->bBot) { USutureBot* Bot = NewObject<USutureBot>(this); Bot->RegisterComponent(); }
 	// Unattended starts, used by the automated tests.
 	static bool bStarted = false;
 	if (bStarted) return;

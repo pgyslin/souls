@@ -12,7 +12,7 @@ for ((i=0;i<N;i++)); do
   A=(-abslog="$L" -unattended -nosplash -DisablePlugins=ModelContextProtocol,AllToolsets -SutureBot -SutureSlot=${TAG}_$i)
   if ((i<VIEW)); then A+=(-windowed -ResX=${RESX:-1280} -ResY=${RESY:-720}); else A+=(-nullrhi -nosound); fi
   [ -n "$MUTE" ] && A+=(-nosound)
-  if ((i==0)); then A+=(-SutureHost -SutureNew); else A+=(-SutureJoin=127.0.0.1); fi
+  if [ -n "$MENU" ]; then :; elif ((i==0)); then A+=(-SutureHost -SutureNew); else A+=(-SutureJoin=127.0.0.1); fi
   export MSYS2_ARG_CONV_EXCL="*"
   if [ -n "$EXE" ]; then "$EXE" "${A[@]}" $O & else "$ENG" "C:/Users/famil/souls/Suture.uproject" -game "${A[@]}" $O & fi
   PIDS+=($!); ((i==0 && N>1)) && sleep ${LEAD:-14}

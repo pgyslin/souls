@@ -109,7 +109,7 @@ sweep = g.sat(g.mul(g.sub(g.sp("Sweep", 1), g.sub(u, .1)), 10)); tail = g.lerp(1
 g.out(g.mul(g.mul(g.vp("Color", 1, .6, .2, 1), g.mul(g.sp("Fade", 1), g.sp("Power", 9))), g.mul(g.mul(g.pow(g.sat(w), 2.2), sweep), g.mul(tail, g.lerp(.5, 1.3, (nz, "G"))))), P.MP_EMISSIVE_COLOR); g.done()
 g = G("M_Barrier", "/Game/FX", **fx); uv = g.n("TextureCoordinate"); w = g.n("ComponentMask", r=False, g=True, b=False, a=False); g.link(uv, w, "")
 a = g.tx("Noise", "T_Noise", g.add(g.mul(uv, (12, 1.5, 0)) if False else g.mul(uv, 6), g.mul(g.n("Time"), .035)), "ARM"); b = g.tx("Noise2", "T_Noise", g.sub(g.mul(uv, 3), g.mul(g.n("Time"), .05)), "ARM")
-v = g.pow(g.sat(g.mul((a, "R"), g.mul((b, "R"), 2.2))), 3); g.out(g.mul(g.mul(g.vp("Color", .5, .28, .9, 1), g.mul(g.sp("Fade", 1), 1.8)), g.add(g.mul(v, g.pow(g.sat(g.one("OneMinus", w)), 1.5)), g.mul(g.pow(g.sat(g.one("OneMinus", w)), 12), .6))), P.MP_EMISSIVE_COLOR); g.done()
+v = g.pow(g.sat(g.mul((a, "R"), g.mul((b, "R"), 2.2))), 3); g.out(g.mul(g.mul(g.vp("Color", .5, .28, .9, 1), g.mul(g.sp("Fade", 1), .55)), g.add(g.mul(v, g.pow(g.sat(g.one("OneMinus", w)), 1.5)), g.mul(g.pow(g.sat(g.one("OneMinus", w)), 12), .6))), P.MP_EMISSIVE_COLOR); g.done()
 p = "/Game/FX/MI_Vortex"; mi = L.load_asset(p) if L.does_asset_exist(p) else T.create_asset("MI_Vortex", "/Game/FX", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()); M.set_material_instance_parent(mi, L.load_asset("/Game/FX/M_FX"))
 M.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(.42, .16, 1, 1)); M.set_material_instance_scalar_parameter_value(mi, "Power", 2.2); M.update_material_instance(mi); L.save_loaded_asset(mi, False)
 # --- Terrain: ground, path and rock, chosen by vertex colour and slope ---

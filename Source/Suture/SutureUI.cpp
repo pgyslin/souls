@@ -34,13 +34,9 @@ namespace SutureUI
 
 	static FSlateFontInfo Title(int32 Size)
 	{
-		static TWeakObjectPtr<UFont> Font;
-		if (!Font.IsValid())
-		{
-			Font = LoadObject<UFont>(nullptr, TEXT("/Game/UI/F_Title.F_Title"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-			if (Font.IsValid()) Font->AddToRoot();
-		}
-		return Font.IsValid() ? FSlateFontInfo(Font.Get(), Size) : FCoreStyle::GetDefaultFontStyle("Regular", Size);
+		// Cinzel, SIL Open Font License. The file is staged next to the packaged content.
+		static const TSharedRef<const FCompositeFont> Font = MakeShared<FStandaloneCompositeFont>(NAME_None, FPaths::ProjectContentDir() / TEXT("UI/Fonts/Cinzel.ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+		return FSlateFontInfo(Font, Size);
 	}
 	static FSlateFontInfo Body(int32 Size) { return FCoreStyle::GetDefaultFontStyle("Regular", Size); }
 
@@ -139,9 +135,9 @@ public:
 			const float X = 56.f;
 			float Y = 46.f;
 			Text(FString::Printf(TEXT("%s   Niv. %d"), *Row->DisplayName, PS->Profile.Level()), X, Y - 30.f, Title(15), Bone);
-			Bar(X, Y, FMath::Clamp(P->MaxHealth * 2.6f, 220.f, 620.f), 15.f, P->Health / P->MaxHealth, HealthTrail, FLinearColor(0.42f, 0.03f, 0.025f));
-			Bar(X, Y + 23.f, FMath::Clamp(P->MaxFocus * 2.1f, 180.f, 480.f), 9.f, P->Focus / P->MaxFocus, 0.f, FLinearColor(0.06f, 0.17f, 0.46f));
-			Bar(X, Y + 40.f, FMath::Clamp(P->MaxStamina * 2.4f, 200.f, 560.f), 9.f, P->Stamina / P->MaxStamina, 0.f, FLinearColor(0.13f, 0.34f, 0.10f));
+			Bar(X, Y, FMath::Clamp(P->MaxHealth * 1.5f, 200.f, 400.f), 15.f, P->Health / P->MaxHealth, HealthTrail, FLinearColor(0.42f, 0.03f, 0.025f));
+			Bar(X, Y + 23.f, FMath::Clamp(P->MaxFocus * 1.2f, 140.f, 340.f), 9.f, P->Focus / P->MaxFocus, 0.f, FLinearColor(0.06f, 0.17f, 0.46f));
+			Bar(X, Y + 40.f, FMath::Clamp(P->MaxStamina * 1.4f, 160.f, 370.f), 9.f, P->Stamina / P->MaxStamina, 0.f, FLinearColor(0.13f, 0.34f, 0.10f));
 
 			// Party.
 			float My = 130.f;
@@ -162,8 +158,8 @@ public:
 				Box(Sx, By, 150, 50, FLinearColor(0.012f, 0.012f, 0.016f, 0.9f));
 				Box(Sx, By + 46, 150, 4, C * (bUsable ? 1.f : 0.3f));
 				if (Cool > 0.f) Box(Sx, By, 150.f * Cool / FMath::Max(0.1f, CoolMax), 50, FLinearColor(0.25f, 0.22f, 0.18f, 0.6f));
-				Text(Name, Sx + 9, By + 6, Body(11), bUsable ? Bone : Dim);
-				Text(Cool > 0.f ? FString::Printf(TEXT("%.0f s"), FMath::CeilToFloat(Cool)) : Key, Sx + 9, By + 25, Body(9), Dim);
+				Text(Name, Sx + 9, By + 5, Body(12), bUsable ? Bone : Dim);
+				Text(Cool > 0.f ? FString::Printf(TEXT("%.0f s"), FMath::CeilToFloat(Cool)) : Key, Sx + 9, By + 25, Body(10), Dim);
 			};
 			Slot(X, TEXT("F / X"), FString::Printf(TEXT("Fiole x%d"), P->Flasks), 0.f, 1.f, P->Flasks > 0, FLinearColor(1.f, 0.55f, 0.15f));
 			float Sx = X + 168.f;
@@ -211,7 +207,7 @@ public:
 
 			// Compass.
 			const float Yaw = PC->GetControlRotation().Yaw;
-			const float Cw = 520.f;
+			const float Cw = 400.f;
 			Box(Size.X * 0.5f - Cw * 0.5f, 26, Cw, 1.5f, FLinearColor(0.7f, 0.62f, 0.45f, 0.5f));
 			auto Mark = [&](float At, const FString& Label, const FLinearColor& C, int32 Fs)
 			{
@@ -414,6 +410,15 @@ private:
 		I.Add(Btn(TEXT("Voir l'introduction"), [this]() { PC->OpenScreen(ESutureScreen::Cinematic); }));
 		I.Add(Btn(TEXT("Quitter"), [this]() { UKismetSystemLibrary::QuitGame(PC.Get(), PC.Get(), EQuitPreference::Quit, false); }));
 		Panel(TEXT("SUTURE"), TEXT("Des mondes avalés, recousus en un seul."), I, HAlign_Left, 0.55f);
+		// Used by the automated captures to show a given page.
+		int32 Want = 0;
+		static bool bShown = false;
+		if (!bShown && FParse::Value(FCommandLine::Get(), TEXT("SuturePage="), Want) && Want > 0)
+		{
+			bShown = true;
+			Page = Want;
+			if (Want == 1) ShowClasses(true); else if (Want == 2) ShowJoin(); else if (Want == 3) ShowDifficulty(); else if (Want == 4) ShowSettings(); else ShowControls();
+		}
 	}
 
 	void ShowClasses(bool bStart)
