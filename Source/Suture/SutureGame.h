@@ -44,6 +44,8 @@ private:
 	UPROPERTY() TObjectPtr<UDataTable> Classes;
 	UPROPERTY() TObjectPtr<UDataTable> Enemies;
 	UPROPERTY() TObjectPtr<UDataTable> Difficulties;
+	/** Every combat animation stays loaded: the animation instances only hold plain pointers. */
+	UPROPERTY() TArray<TObjectPtr<UObject>> Keep;
 };
 
 UCLASS()

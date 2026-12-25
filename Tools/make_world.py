@@ -66,7 +66,10 @@ def line(m, a, b, L, alt=None, p=0., yaw=0., s=1.):
     for i in range(n): q = a + (b - a) * (i + .5) / n; put(alt if alt and rng.random() < p else m, *q, t + yaw, z=min(h(*(a + (b - a) * u / n)) for u in (i, i + .5, i + 1)) , s=s, r=5.5)
 # 1. Lande des Rescapes
 anchor("Lande", "Lande des Rescapés", -34, 378, 0); put("GiantAnchor", -95, 335, 25, z=h(-95, 335) - 3, pitch=0, roll=14, r=13); put("Hull", 62, 352, 200, z=h(62, 352) - 1.2, roll=9, r=19); put("Monolith", -66, 398, 30, r=2.5); put("Monolith", -8, 425, -40, s=.8, r=2.5)
-for x, y, w in ((-14, 345, 40), (4, 305, -30), (52, 268, 80)): put("ArchRuin" if w != 80 else "TowerBroken", x + (18 if w == 80 else 0), y, w, r=6)
+for x, y, w in ((-14, 345, 40), (4, 305, -30), (52, 268, 80)):
+    if w != 80:  # The road goes through the arches.
+        c = curves["start"]; i = int(np.hypot(c[:, 0] - x, c[:, 1] - y).argmin()); d = c[min(i + 3, len(c) - 1)] - c[max(i - 3, 0)]; x, y = c[i, :2]; w = math.degrees(math.atan2(-d[0], d[1])) + 180
+    put("ArchRuin" if w != 80 else "TowerBroken", x + (18 if w == 80 else 0), y, w, r=6)
 put("House", 58, 208, 100, r=7); put("House", -28, 196, -20, r=7); put("Crates", -20, 206, 20, r=2); [brazier(*p) for p in ((-24, 384), (-42, 384), (26, 262), (-8, 150))]; [foe("Husk", *p) for p in ((8, 312, 90), (24, 288, 90), (38, 240, 90), (28, 226, 80), (4, 176, 90))]; foe("Soldat", 22, 200, 90); foe("Drone", 50, 285, 120)
 # 2. Crossroads
 anchor("Croisee", "Croisée des Mondes", 0, 128); put("Observatory", 46, 92, 150, r=9); put("GiantGear", -34, 150, 30, z=h(-34, 150) - 3, roll=12, r=8); put("Pylon", 30, 158, 20, r=4); put("Coil", -30, 92, 0, r=4); [lamp(*p) for p in ((-9, 112, 0), (12, 130, 90), (8, 106, 200))]; put("PillarBroken", 16, 116, 40, r=3); put("Tower", -58, 60, 0, r=6); foe("Husk", -52, 112, 0); foe("Soldat", -92, 118, 0); foe("Husk", 60, 128, 180); foe("Arbaletrier", -118, 108, 0)

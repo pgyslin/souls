@@ -46,6 +46,14 @@ void USutureData::Initialize(FSubsystemCollectionBase& Collection)
 	Classes = Load(TEXT("DT_Classes"));
 	Enemies = Load(TEXT("DT_Enemies"));
 	Difficulties = Load(TEXT("DT_Difficulties"));
+	for (UDataTable* T : { Attacks.Get(), Locos.Get() })
+	{
+		if (!T) continue;
+		// Rows only hold soft pointers. Loading them all here avoids hitches in a fight.
+		for (const TPair<FName, uint8*>& Row : T->GetRowMap())
+			for (TFieldIterator<FSoftObjectProperty> It(T->GetRowStruct()); It; ++It)
+				if (UObject* O = It->GetPropertyValue_InContainer(Row.Value).LoadSynchronous()) Keep.AddUnique(O);
+	}
 }
 
 USutureData* USutureData::Get(const UObject* World)

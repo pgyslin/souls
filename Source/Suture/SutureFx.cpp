@@ -126,7 +126,7 @@ void ASutureFxActor::Tick(float Dt)
 		case ESutureFx::Shockwave: case ESutureFx::Explosion: Size = FVector(Scale * FMath::Sqrt(T) * 1.05f, Scale * FMath::Sqrt(T) * 1.05f, 1.f); break;
 		case ESutureFx::Implode: Size = FVector(Scale * (1.02f - T), Scale * (1.02f - T), 1.f); Fade = 0.3f + 0.7f * T; break;
 		case ESutureFx::Telegraph: Size = FVector(Scale, Scale, 1.f); Fade = 0.12f + 0.5f * T; break;
-		case ESutureFx::Slash: Size = FVector(Scale); Fade = 1.f - T; ShapeMat->SetScalarParameterValue("Sweep", FMath::Min(1.f, T * 1.8f)); break;
+		case ESutureFx::Slash: Size = FVector(Scale); Fade = 0.28f * (1.f - T); ShapeMat->SetScalarParameterValue("Sweep", FMath::Min(1.f, T * 1.8f)); break;
 		default: break;
 		}
 		Shape->SetRelativeScale3D(Size.ComponentMax(FVector(0.001f)));

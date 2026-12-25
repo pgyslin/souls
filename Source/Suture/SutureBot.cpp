@@ -84,6 +84,30 @@ void USutureBot::Walk(ASuturePlayer* P, const FVector& To, float Dt)
 	if (Stuck > 0.7f) { Side = FMath::RandBool() ? 1.f : -1.f; SideUntil = Now + 1.1f; Stuck = 0.f; }
 	FVector Want = Dir;
 	if (Now < SideUntil) Want = (Dir * 0.15f + FVector::CrossProduct(FVector::UpVector, Dir) * Side).GetSafeNormal();
+	else
+	{
+		// Turn away from walls: take the free direction closest to the wanted one.
+		FCollisionQueryParams Q;
+		for (TActorIterator<ASutureCharacter> It(GetWorld()); It; ++It) Q.AddIgnoredActor(*It);
+		const FVector From = P->GetActorLocation() + FVector(0, 0, 25);
+		const float Ahead = FMath::Min(330.f, float(FVector::Dist2D(To, P->GetActorLocation())));
+		for (const float Turn : { 0.f, 22.f, 45.f, 68.f, 90.f, 115.f })
+		{
+			bool bFree = false;
+			for (const float Sign : { Side, -Side })
+			{
+				const FVector Try = Dir.RotateAngleAxis(Turn * Sign, FVector::UpVector);
+				FHitResult Hit;
+				const bool bHit = GetWorld()->SweepSingleByObjectType(Hit, From, From + Try * Ahead + FVector(0, 0, 30), FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeCapsule(38.f, 60.f), Q);
+				if (bHit && Hit.ImpactNormal.Z < 0.6f) continue;
+				Want = Try;
+				if (Turn > 0.f) Side = Sign;
+				bFree = true;
+				break;
+			}
+			if (bFree) break;
+		}
+	}
 	const FRotator Yaw(0.f, PC->GetControlRotation().Yaw, 0.f);
 	const FVector Local = Yaw.UnrotateVector(Want);
 	P->Move(FVector2D(Local.Y, Local.X));
