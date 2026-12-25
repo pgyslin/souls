@@ -1,0 +1,243 @@
+#include "SutureBot.h"
+#include "SutureEnemy.h"
+#include "SutureGame.h"
+#include "SuturePlayer.h"
+#include "SutureWorld.h"
+#include "Components/CapsuleComponent.h"
+#include "EngineUtils.h"
+#include "HAL/FileManager.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+USutureBot::USutureBot() { PrimaryComponentTick.bCanEverTick = true; }
+
+void USutureBot::BeginPlay()
+{
+	Super::BeginPlay();
+	const TCHAR* Cmd = FCommandLine::Get();
+	FParse::Value(Cmd, TEXT("SutureBotBoss="), BossTest);
+	FParse::Value(Cmd, TEXT("SutureBotLevel="), Levels);
+	FParse::Value(Cmd, TEXT("SutureBotTime="), MaxTime);
+	FParse::Value(Cmd, TEXT("SutureShots="), ShotEvery);
+	FParse::Value(Cmd, TEXT("SutureBotSkill="), Skill);
+}
+
+ASutureCharacter* USutureBot::FindEnemy(const ASuturePlayer* P) const
+{
+	ASutureCharacter* Best = nullptr;
+	float BestD = 1300.f;
+	for (TActorIterator<ASutureEnemy> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsAlive() || It->IsHidden()) continue;
+		const bool bBoss = It->GetRow() && It->GetRow()->bBoss;
+		if (It->bDormant) continue;
+		const float D = FVector::Dist(It->GetActorLocation(), P->GetActorLocation()) * (bBoss ? 0.4f : 1.f);
+		if (D < BestD) { BestD = D; Best = *It; }
+	}
+	return Best;
+}
+
+void USutureBot::Walk(ASuturePlayer* P, const FVector& To, float Dt)
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	APlayerController* PC = CastChecked<APlayerController>(GetOwner());
+	const FVector Dir = (To - P->GetActorLocation()).GetSafeNormal2D();
+	if (!P->GetLockTarget()) PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(), FRotator(-12.f, Dir.Rotation().Yaw, 0.f), Dt, 5.f));
+	Stuck = P->GetVelocity().Size2D() < 60.f && !P->IsBusy() ? Stuck + Dt : 0.f;
+	if (Stuck > 0.7f) { Side = FMath::RandBool() ? 1.f : -1.f; SideUntil = Now + 1.1f; Stuck = 0.f; }
+	FVector Want = Dir;
+	if (Now < SideUntil) Want = (Dir * 0.15f + FVector::CrossProduct(FVector::UpVector, Dir) * Side).GetSafeNormal();
+	const FRotator Yaw(0.f, PC->GetControlRotation().Yaw, 0.f);
+	const FVector Local = Yaw.UnrotateVector(Want);
+	P->Move(FVector2D(Local.Y, Local.X));
+}
+
+void USutureBot::Explore(ASuturePlayer* P, float Dt)
+{
+	const ASutureGameState* GS = GetWorld()->GetGameState<ASutureGameState>();
+	ASutureRoute* Route = nullptr;
+	for (TActorIterator<ASutureRoute> It(GetWorld()); It; ++It) Route = *It;
+	if (!Route || Route->Points.IsEmpty()) return;
+	// Clients follow the host, so that the party stays together.
+	if (!GetOwner()->HasAuthority())
+	{
+		for (TActorIterator<ASuturePlayer> It(GetWorld()); It; ++It)
+		{
+			if (*It == P || !It->IsAlive()) continue;
+			if (FVector::Dist2D(It->GetActorLocation(), P->GetActorLocation()) > 420.f) { P->SetSprint(false); Walk(P, It->GetActorLocation(), Dt); return; }
+		}
+		return;
+	}
+	if (Waypoint >= Route->Points.Num()) return;
+	const FVector To = Route->Points[Waypoint];
+	const int32 Goal = Route->Goals.IsValidIndex(Waypoint) ? Route->Goals[Waypoint] : 0;
+	const float D = FVector::Dist2D(To, P->GetActorLocation());
+	if (D < 260.f)
+	{
+		if (Goal > 0 && !GS->HasSeal(Goal)) return;
+		++Waypoint;
+		UE_LOG(LogSuture, Display, TEXT("[BOT] Waypoint %d/%d"), Waypoint, Route->Points.Num());
+		if (ASutureAnchor* A = P->FindAnchor(); A && !GS->bInCombat) P->Interact();
+		return;
+	}
+	Walk(P, To, Dt);
+}
+
+void USutureBot::Fight(ASuturePlayer* P, ASutureCharacter* E, float Dt)
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	const FSutureClassRow* Row = P->GetClassRow();
+	if (!Row) return;
+	if (P->GetLockTarget() != E) P->SetLockTarget(E);
+	const float Gap = FVector::Dist2D(E->GetActorLocation(), P->GetActorLocation()) - E->GetCapsuleComponent()->GetScaledCapsuleRadius() - 38.f;
+
+	// React to a blow that is about to land.
+	for (TActorIterator<ASutureEnemy> It(GetWorld()); It; ++It)
+	{
+		const FSutureAttackRow* A = It->GetAttackRow();
+		if (!A || !It->IsAlive() || It->GetLocalAction().Type != ESutureActionType::Attack) continue;
+		const float Until = A->Windup - It->GetActionElapsed();
+		const float Reach = FMath::Max3(A->Range + A->Lunge, A->Radius, A->Speed > 0.f ? 1500.f : 0.f) + 160.f;
+		if (Until < 0.f || Until > 0.16f || FVector::Dist2D(It->GetActorLocation(), P->GetActorLocation()) > Reach + It->GetCapsuleComponent()->GetScaledCapsuleRadius()) continue;
+		if (LastThreat == *It && Reacted == It->GetLocalAction().Serial) continue;
+		LastThreat = *It;
+		Reacted = It->GetLocalAction().Serial;
+		if (FMath::FRand() > Skill) continue;
+		if (A->bParryable && FMath::FRand() < 0.35f) { P->SetGuard(true); GuardUntil = Now + 0.35f; }
+		else
+		{
+			const FVector2D Way = FMath::RandBool() ? FVector2D(1.f, 0.2f) : FVector2D(-1.f, 0.2f);
+			P->Move(Way);
+			P->Request(ESutureInput::Dodge);
+		}
+		return;
+	}
+	if (GuardUntil > 0.f && Now > GuardUntil) { P->SetGuard(false); GuardUntil = 0.f; }
+	if (P->IsBusy() || GuardUntil > 0.f) return;
+
+	if (P->Health < P->MaxHealth * 0.45f && P->Flasks > 0 && !E->GetAttackRow())
+	{
+		P->Request(ESutureInput::Heal);
+		return;
+	}
+	const FSutureAttackRow* Light = USutureData::Get(this)->Attack(Row->Light[0]);
+	const float Reach = Light && Light->Type == ESutureAttackType::Projectile ? 750.f : (Light ? Light->Range * 0.75f + Light->Lunge * 0.6f : 150.f);
+	if (P->Stamina < 25.f)
+	{
+		P->Move(FVector2D(Side, -0.6f));
+		return;
+	}
+	if (Gap > Reach) { Walk(P, E->GetActorLocation(), Dt); return; }
+	if (Reach > 500.f && Gap < 260.f) P->Move(FVector2D(Side * 0.6f, -1.f));
+	if (Now < NextAct) { P->Move(FVector2D(Side * 0.7f, 0.f)); return; }
+	NextAct = Now + FMath::FRandRange(0.02f, 0.25f);
+	if (FMath::FRand() < 0.06f) Side = -Side;
+	const FSutureAttackRow* A = USutureData::Get(this)->Attack(Row->SkillA);
+	const FSutureAttackRow* B = USutureData::Get(this)->Attack(Row->SkillB);
+	const float Roll = FMath::FRand();
+	ESutureInput Choice = ESutureInput::Light;
+	if (B && P->Focus >= B->Focus && P->GetCooldown(Row->SkillB) <= 0.f && Roll < 0.4f) Choice = ESutureInput::SkillB;
+	else if (A && P->Focus >= A->Focus && P->GetCooldown(Row->SkillA) <= 0.f && Roll < 0.65f) Choice = ESutureInput::SkillA;
+	else if (Roll > 0.85f) Choice = ESutureInput::Heavy;
+	P->Request(Choice);
+	if (P->GetLocalAction().Type == ESutureActionType::Attack) UsedAttacks.Add(P->GetLocalAction().Attack);
+}
+
+void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)
+{
+	Super::TickComponent(Dt, Type, Fn);
+	Age += Dt;
+	ASuturePlayerController* PC = CastChecked<ASuturePlayerController>(GetOwner());
+	ASuturePlayer* P = PC->Body();
+	ASutureGameState* GS = GetWorld()->GetGameState<ASutureGameState>();
+	ASuturePlayerState* PS = PC->GetPlayerState<ASuturePlayerState>();
+	if (Age > 12.f) { ++Frames; FrameTime += FApp::GetDeltaTime(); WorstFrame = FMath::Max(WorstFrame, float(FApp::GetDeltaTime())); }
+
+	if (ShotEvery > 0.f && Age > NextShot && FApp::CanEverRender())
+	{
+		NextShot = Age + ShotEvery;
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/bot_%s_%04d.png"), PS ? *PS->Profile.Class.ToString() : TEXT("x"), int32(Age)), true, false);
+	}
+	if (!P || !GS || !PS) return;
+
+	if (!bReady && PS->bReady)
+	{
+		bReady = true;
+		if (GetOwner()->HasAuthority())
+		{
+			if (BossTest > 0)
+			{
+				// Earlier seals count as broken, so that the last arena can open.
+				for (int32 i = 1; i < 4; ++i) if (BossTest == 4) GS->Seals |= 1 << i;
+			}
+		}
+	}
+	if (GetOwner()->HasAuthority() && bReady && Levels > 0 && Age > 3.f)
+	{
+		for (APlayerState* Any : GS->PlayerArray)
+		{
+			ASuturePlayerState* S = Cast<ASuturePlayerState>(Any);
+			if (!S || !S->bReady || S->Profile.Vitality >= Levels) continue;
+			S->Profile.Vitality = S->Profile.Endurance = S->Profile.Power = S->Profile.Will = Levels;
+			if (ASuturePlayer* B = Cast<ASuturePlayer>(S->GetPawn())) B->ApplyProfile(true);
+		}
+	}
+	if (GetOwner()->HasAuthority() && BossTest > 0 && Age > 10.f)
+	{
+		// Wait for the party, then place everyone at the edge of the arena.
+		int32 Want = 1;
+		FParse::Value(FCommandLine::Get(), TEXT("SutureBotParty="), Want);
+		if (GS->PartySize >= Want && !GS->ActiveBoss && !GS->HasSeal(BossTest))
+		{
+			for (TActorIterator<ASutureArena> It(GetWorld()); It; ++It)
+			{
+				if (It->Seal != BossTest || It->IsActive()) continue;
+				int32 i = 0;
+				for (TActorIterator<ASuturePlayer> B(GetWorld()); B; ++B)
+				{
+					if (!B->IsAlive()) continue;
+					FVector At = It->GetActorLocation() + FRotator(0.f, 25.f * i++, 0.f).Vector() * (It->Radius - 500.f);
+					FHitResult Hit;
+					if (GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0, 0, 900), At - FVector(0, 0, 1500), FCollisionObjectQueryParams(ECC_WorldStatic))) At = Hit.Location + FVector(0, 0, 100);
+					B->TeleportTo(At, FRotator::ZeroRotator, false, true);
+				}
+			}
+		}
+	}
+
+	if (Age > NextLog)
+	{
+		NextLog = Age + 10.f;
+		UE_LOG(LogSuture, Display, TEXT("[BOT] t=%.0f %s hp=%.0f/%.0f st=%.0f fo=%.0f flasks=%d pos=%s boss=%s %.0f/%.0f combat=%d party=%d deaths=%d attacks=%d fps=%.1f"),
+			Age, *PS->Profile.Class.ToString(), P->Health, P->MaxHealth, P->Stamina, P->Focus, P->Flasks, *P->GetActorLocation().ToCompactString(),
+			GS->ActiveBoss ? *GS->ActiveBoss->EnemyId.ToString() : TEXT("-"), GS->ActiveBoss ? GS->ActiveBoss->Health : 0.f, GS->ActiveBoss ? GS->ActiveBoss->MaxHealth : 0.f,
+			GS->bInCombat, GS->PartySize, PS->Deaths, UsedAttacks.Num(), FrameTime > 0.f ? Frames / FrameTime : 0.f);
+	}
+	const bool bWon = BossTest > 0 ? GS->HasSeal(BossTest) && Age > 15.f : GS->bVictory;
+	if (!bEnded && (bWon || (MaxTime > 0.f && Age > MaxTime)))
+	{
+		bEnded = true;
+		TArray<FString> Used;
+		for (const FName N : UsedAttacks) Used.Add(N.ToString());
+		UE_LOG(LogSuture, Display, TEXT("[RESULT] won=%d class=%s boss=%d time=%.0f deaths=%d party=%d fps=%.1f worst=%.0fms attacks=%s"), bWon, *PS->Profile.Class.ToString(), BossTest, Age, PS->Deaths, GS->PartySize,
+			FrameTime > 0.f ? Frames / FrameTime : 0.f, WorstFrame * 1000.f, *FString::Join(Used, TEXT(",")));
+		MaxTime = Age + 4.f;
+		return;
+	}
+	if (bEnded)
+	{
+		if (Age > MaxTime) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, true);
+		return;
+	}
+	if (!P->IsAlive()) return;
+	if (P->GetLocalAction().Type == ESutureActionType::Rest) { P->Interact(); return; }
+	if (ASutureCharacter* E = FindEnemy(P)) Fight(P, E, Dt);
+	else
+	{
+		if (P->GetLockTarget()) P->SetLockTarget(nullptr);
+		if (GuardUntil > 0.f) { P->SetGuard(false); GuardUntil = 0.f; }
+		if (P->Health < P->MaxHealth * 0.5f && P->Flasks > 0) P->Request(ESutureInput::Heal);
+		if (BossTest == 0) Explore(P, Dt);
+	}
+}

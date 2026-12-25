@@ -1,0 +1,57 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "SutureBot.generated.h"
+
+class ASutureCharacter;
+class ASuturePlayer;
+
+/**
+ * Plays the game through the same input functions as a person, for automated tests.
+ * -SutureBot              enable
+ * -SutureBotBoss=N        the host moves the party to boss arena N at the start
+ * -SutureBotLevel=N       points put in each attribute
+ * -SutureBotTime=S        quit after S seconds
+ * -SutureShots=S          take a screenshot every S seconds
+ * -SutureBotSkill=0..1    chance to react to an incoming blow
+ */
+UCLASS()
+class SUTURE_API USutureBot : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	USutureBot();
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
+
+private:
+	void Fight(ASuturePlayer* P, ASutureCharacter* Enemy, float Dt);
+	void Explore(ASuturePlayer* P, float Dt);
+	void Walk(ASuturePlayer* P, const FVector& To, float Dt);
+	ASutureCharacter* FindEnemy(const ASuturePlayer* P) const;
+
+	int32 BossTest = 0;
+	int32 Levels = 0;
+	float MaxTime = 0.f;
+	float ShotEvery = 0.f;
+	float NextShot = 8.f;
+	float Skill = 0.8f;
+	float Age = 0.f;
+	float NextLog = 5.f;
+	float NextAct = 0.f;
+	float GuardUntil = 0.f;
+	float Stuck = 0.f;
+	float SideUntil = 0.f;
+	float Side = 1.f;
+	uint8 Reacted = 0;
+	int32 Waypoint = 0;
+	bool bReady = false;
+	bool bEnded = false;
+	int32 Frames = 0;
+	float FrameTime = 0.f;
+	float WorstFrame = 0.f;
+	TWeakObjectPtr<ASutureCharacter> LastThreat;
+	TSet<FName> UsedAttacks;
+};
