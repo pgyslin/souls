@@ -16,6 +16,8 @@ Les parties sont jouées par des robots (`Source/Suture/SutureBot.cpp`), les men
   - 4 joueurs, Dur, attributs 9 (Chevalier, Moissonneur, Gunslinger, Chronarque) : 23 min 34, 2 à 3 morts par joueur, aucun blocage.
   - 4 joueurs, Dur, attributs 18 (Guerrier, Clerc, Pisteur, Tisse-Faille) : 24 min 20, 2 blocages dans une Ancre, corrigés depuis.
   - 1 joueur, Facile, Gunslinger : 12 min 50, aucune mort.
+- Version Windows finale (après le dernier réglage de lumière) : premier lancement, introduction puis menu ; Ouroth battu à 4 en Normal
+  (Voleur, Sorcier, Forge-Âme, Pisteur). Le parcours complet date de la version juste avant, identique hors exposition.
 - Réseau dégradé (80 ms, 2 % de pertes, simulés des deux côtés) : Vharn battu à 2 joueurs.
 - Facile, Normal et Dur joués ; les trois curseurs changent bien les valeurs en partie, séparément.
 - Facile et Normal n'ont pas été joués avec toutes les classes contre tous les boss, seulement Dur.
