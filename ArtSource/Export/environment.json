@@ -1,0 +1,37 @@
+{
+ "SM_RibArch": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Tooth": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Tentacle": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_EyePod": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Pillar": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_KingStatue": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Tomb2": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ }
+}

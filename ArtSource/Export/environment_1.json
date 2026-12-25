@@ -1,0 +1,167 @@
+{
+ "SM_WallStraight": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_TowerBroken": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Stairs": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_ArchRuin": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_PlazaTomb": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Brazier": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_AnchorDevice": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_CableSpan": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_PipeEnd": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Coil": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Lamp": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Tomb1": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Mausoleum": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Fence": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_RibArch": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Tentacle": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Vortex": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_WallBroken": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Gate": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Pillar": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Plaza": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_PlazaMetal": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Crates": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_AnchorCore": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_CableFall": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Machine": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Hull": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Monolith": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Tomb2": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Obelisk": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Throne": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Tooth": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_EyePod": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ }
+}

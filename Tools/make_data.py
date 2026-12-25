@@ -128,7 +128,7 @@ write("DT_Attacks", at)
 man = dict(Idle=M.format("Unarmed", "MM_Idle"), **{f"Walk{d}": M.format("Unarmed/Walk", f"MF_Unarmed_Walk_{n}") for d, n in zip("FBLR", ["Fwd", "Bwd", "Left", "Right"])},
     **{f"Jog{d}": M.format("Unarmed/Jog", f"MF_Unarmed_Jog_{n}") for d, n in zip("FBLR", ["Fwd", "Bwd", "Left", "Right"])},
     Fall=M.format("Unarmed/Jump", "MM_Fall_Loop"), Block=A.format("A_Block"), Dodge=A.format("A_Roll"), Stagger=M.format("Rifle/HitReact", "MM_HitReact_Front_Hvy_01"),
-    GuardBreak=A.format("A_GuardBreak"), Heal=A.format("A_Drink"), Rest=A.format("A_Rest"), Death=M.format("Death", "MM_Death_Back_01"), WalkSpeed=200, JogSpeed=500, UpperBone="spine_01")
+    GuardBreak=A.format("A_GuardBreak"), Heal=A.format("A_Drink"), Rest=A.format("A_Rest"), Death=A.format("A_Death"), WalkSpeed=200, JogSpeed=500, UpperBone="spine_01")
 pistol = {**man, "Idle": M.format("Pistol", "MF_Pistol_Idle_ADS"), **{f"Walk{d}": M.format("Pistol/Walk", f"MF_Pistol_Walk_{n}") for d, n in zip("FBLR", ["Fwd", "Bwd", "Left", "Right"])},
     **{f"Jog{d}": M.format("Pistol/Jog", f"MF_Pistol_Jog_{n}") for d, n in zip("FBLR", ["Fwd", "Bwd", "Left", "Right"])}}
 def beast(p, walk, bone, hasjog=False):
@@ -145,8 +145,8 @@ def cls(p, name, desc, weapon, off, hp, st, fo, pw, poise, df, bl, sp, fl, color
 write("DT_Classes", {
     "Chevalier": cls("Chevalier", "Chevalier", "Épée et grand bouclier. Encaisse, pare et protège ses alliés.", "Longsword", "KiteShield", 150, 105, 80, 30, 60, .18, .88, 460, 4, GOLD),
     "Guerrier": cls("Guerrier", "Guerrier", "Espadon à deux mains. Lent, mais chaque coup fait plier l'ennemi.", "Greatsword", "", 160, 115, 70, 31, 70, .12, .62, 460, 4, EMBER),
-    "Voleur": cls("Voleur", "Voleur", "Deux dagues, des coups rapides et un pas dans l'ombre pour frapper de près.", "Dagger", "Dagger", 110, 125, 90, 28, 35, .04, .45, 530, 5, POISON),
-    "Pisteur": cls("Pisteur", "Pisteur", "Grand arc. Entrave ses proies et couvre le terrain de fer.", "Dagger", "Bow", 115, 115, 90, 30, 35, .05, .42, 500, 5, POISON, True),
+    "Voleur": cls("Voleur", "Voleur", "Deux dagues, des coups rapides et un pas dans l'ombre pour frapper de près.", "Dagger", "DaggerL", 110, 125, 90, 28, 35, .04, .45, 530, 5, POISON),
+    "Pisteur": cls("Pisteur", "Pisteur", "Grand arc. Entrave ses proies et couvre le terrain de fer.", "Bow", "", 115, 115, 90, 30, 35, .05, .42, 500, 5, POISON, True),
     "Sorcier": cls("Sorcier", "Sorcier", "Magie stellaire. Fragile, redoutable à distance.", "Staff", "", 100, 100, 140, 30, 30, .03, .4, 470, 5, ARC, True),
     "Clerc": cls("Clerc", "Clerc", "Masse et foi. Soigne tout le groupe et punit de loin.", "Mace", "RoundShield", 135, 100, 125, 28, 50, .12, .75, 460, 5, GOLD),
     "Gunslinger": cls("Gunslinger", "Gunslinger", "Pistolet à rouages. Chaque tir coûte de l'endurance ; de loin, les balles perdent leur force.", "Revolver", "", 112, 120, 90, 30, 35, .05, .42, 510, 5, EMBER, True, "Pistol"),

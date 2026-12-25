@@ -127,7 +127,9 @@ void USutureGameInstance::Host(bool bNewWorld)
 	LastError.Reset();
 	if (bNewWorld) { Save->Seals = 0; Save->Anchor = NAME_None; }
 	Store();
-	UGameplayStatics::OpenLevel(this, "/Game/Maps/ValCousu", true, TEXT("listen"));
+	FString Map = TEXT("ValCousu");
+	FParse::Value(FCommandLine::Get(), TEXT("SutureMap="), Map);
+	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/") + Map), true, TEXT("listen"));
 	CreateLanSession();
 }
 

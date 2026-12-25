@@ -15,6 +15,7 @@ class ASuturePlayer;
  * -SutureBotTime=S        quit after S seconds
  * -SutureShots=S          take a screenshot every S seconds
  * -SutureBotSkill=0..1    chance to react to an incoming blow
+ * -SutureCams=file        one "name x y z pitch yaw fov" per line: takes a clean picture from each, then quits
  */
 UCLASS()
 class SUTURE_API USutureBot : public UActorComponent
@@ -27,6 +28,7 @@ public:
 	virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
 
 private:
+	bool TakePictures(float Dt);
 	void Fight(ASuturePlayer* P, ASutureCharacter* Enemy, float Dt);
 	void Explore(ASuturePlayer* P, float Dt);
 	void Walk(ASuturePlayer* P, const FVector& To, float Dt);
@@ -52,6 +54,10 @@ private:
 	int32 Frames = 0;
 	float FrameTime = 0.f;
 	float WorstFrame = 0.f;
+	TArray<FString> Cams;
+	int32 Cam = -1;
+	float CamTime = 0.f;
+	UPROPERTY() TObjectPtr<class ACameraActor> Camera;
 	TWeakObjectPtr<ASutureCharacter> LastThreat;
 	TSet<FName> UsedAttacks;
 };

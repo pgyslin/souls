@@ -3,10 +3,13 @@
 #include "SutureGame.h"
 #include "SuturePlayer.h"
 #include "SutureWorld.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 
@@ -21,6 +24,39 @@ void USutureBot::BeginPlay()
 	FParse::Value(Cmd, TEXT("SutureBotTime="), MaxTime);
 	FParse::Value(Cmd, TEXT("SutureShots="), ShotEvery);
 	FParse::Value(Cmd, TEXT("SutureBotSkill="), Skill);
+	FString File;
+	if (FParse::Value(Cmd, TEXT("SutureCams="), File) && FApp::CanEverRender()) FFileHelper::LoadFileToStringArray(Cams, *File);
+	Cams.RemoveAll([](const FString& L) { return L.TrimStartAndEnd().IsEmpty(); });
+}
+
+bool USutureBot::TakePictures(float Dt)
+{
+	if (Cams.IsEmpty()) return false;
+	APlayerController* PC = CastChecked<APlayerController>(GetOwner());
+	if (Age < 7.f) return true;
+	CamTime += Dt;
+	const bool bShot = Cam >= 0 && CamTime > 2.6f && CamTime - Dt <= 2.6f;
+	if (Cam < 0 || CamTime > 3.f)
+	{
+		CamTime = 0.f;
+		if (++Cam >= Cams.Num()) { UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, true); Cam = 0; Cams.Empty(); return true; }
+		TArray<FString> V;
+		Cams[Cam].ParseIntoArrayWS(V);
+		if (V.Num() < 7) return true;
+		if (!Camera) Camera = GetWorld()->SpawnActor<ACameraActor>();
+		Camera->GetCameraComponent()->bConstrainAspectRatio = false;
+		Camera->GetCameraComponent()->SetFieldOfView(FCString::Atof(*V[6]));
+		Camera->SetActorLocationAndRotation(FVector(FCString::Atof(*V[1]), FCString::Atof(*V[2]), FCString::Atof(*V[3])), FRotator(FCString::Atof(*V[4]), FCString::Atof(*V[5]), 0.f));
+	}
+	if (PC->GetViewTarget() != Camera) PC->SetViewTarget(Camera);
+	if (bShot)
+	{
+		TArray<FString> V;
+		Cams[Cam].ParseIntoArrayWS(V);
+		UE_LOG(LogSuture, Display, TEXT("[CAM] %s %.1f ms"), *V[0], FApp::GetDeltaTime() * 1000.f);
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/cam_%s.png"), *V[0]), false, false);
+	}
+	return true;
 }
 
 ASutureCharacter* USutureBot::FindEnemy(const ASuturePlayer* P) const
@@ -148,6 +184,7 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 {
 	Super::TickComponent(Dt, Type, Fn);
 	Age += Dt;
+	if (TakePictures(Dt)) return;
 	ASuturePlayerController* PC = CastChecked<ASuturePlayerController>(GetOwner());
 	ASuturePlayer* P = PC->Body();
 	ASutureGameState* GS = GetWorld()->GetGameState<ASutureGameState>();

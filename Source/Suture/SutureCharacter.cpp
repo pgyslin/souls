@@ -139,7 +139,7 @@ float ASutureCharacter::GetActionAnimTime(const UAnimSequence* Seq) const
 		return Length * FMath::Lerp(R.Contact, 1.f, FMath::Clamp((ActionElapsed - R.Windup) / FMath::Max(After, 0.01f), 0.f, 1.f));
 	}
 	if (LocalAction.Type == ESutureActionType::Death) return FMath::Min(ActionElapsed, Length - 0.02f);
-	if (LocalAction.Type == ESutureActionType::Rest) return FMath::Fmod(ActionElapsed, Length);
+	if (LocalAction.Type == ESutureActionType::Rest) return FMath::Min(ActionElapsed, Length - 0.02f);
 	return Length * FMath::Clamp(ActionElapsed / FMath::Max(GetActionLength(), 0.01f), 0.f, 1.f);
 }
 

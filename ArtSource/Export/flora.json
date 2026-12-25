@@ -1,0 +1,47 @@
+{
+ "SM_DeadTree1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_DeadTree2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_DeadTree3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_DeadTree4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_GrassPatch1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_GrassPatch2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_GrassPatch3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_FernPatch1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_FernPatch2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none"
+ }
+}

@@ -1,0 +1,236 @@
+{
+ "SM_Boulder1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "boulder_01"
+ },
+ "SM_CoastalCliff4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "coastal_cliff_04"
+ },
+ "SM_DeadQuiverTrunk": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "dead_quiver_trunk"
+ },
+ "SM_DeadTreeTrunk2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "dead_tree_trunk_02"
+ },
+ "SM_DryBranchesMedium1_1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "dry_branches_medium_01"
+ },
+ "SM_DryBranchesMedium1_2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "dry_branches_medium_01"
+ },
+ "SM_DryBranchesMedium1_3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "dry_branches_medium_01"
+ },
+ "SM_Fern2_1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "fern_02"
+ },
+ "SM_Fern2_2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "fern_02"
+ },
+ "SM_Fern2_3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "fern_02"
+ },
+ "SM_Fern2_4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "fern_02"
+ },
+ "SM_GothicStatue": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "gothic_statue"
+ },
+ "SM_GrassMedium1_1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "grass_medium_01"
+ },
+ "SM_GrassMedium1_2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "grass_medium_01"
+ },
+ "SM_GrassMedium1_3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "grass_medium_01"
+ },
+ "SM_GrassMedium1_4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "grass_medium_01"
+ },
+ "SM_GrassMedium1_5": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "grass_medium_01"
+ },
+ "SM_GrassMedium1_6": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "grass_medium_01"
+ },
+ "SM_NamaqualandCliff2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "namaqualand_cliff_02"
+ },
+ "SM_RockFace1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_face_01"
+ },
+ "SM_RockMossSet1_1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_01"
+ },
+ "SM_RockMossSet1_2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_01"
+ },
+ "SM_RockMossSet1_3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_01"
+ },
+ "SM_RockMossSet1_4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_01"
+ },
+ "SM_RockMossSet1_5": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_01"
+ },
+ "SM_RockMossSet1_6": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_01"
+ },
+ "SM_RockMossSet2_1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_02"
+ },
+ "SM_RockMossSet2_2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_02"
+ },
+ "SM_RockMossSet2_3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_02"
+ },
+ "SM_RockMossSet2_4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_02"
+ },
+ "SM_RockMossSet2_5": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_02"
+ },
+ "SM_RockMossSet2_6": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_moss_set_02"
+ },
+ "SM_RootCluster1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "root_cluster_01"
+ },
+ "SM_Shrub2_1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "shrub_02"
+ },
+ "SM_Shrub2_2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "shrub_02"
+ },
+ "SM_Shrub2_3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "shrub_02"
+ },
+ "SM_Shrub2_4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "shrub_02"
+ },
+ "SM_StoneFirePit": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "stone_fire_pit"
+ },
+ "SM_TreeStump1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "tree_stump_01"
+ }
+}

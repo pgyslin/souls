@@ -31,8 +31,11 @@ const FString& ASutureCinematic::Subtitle() const
 float ASutureCinematic::Fade() const
 {
 	if (!Shots.IsValidIndex(Index)) return 0.f;
-	const float In = Index == 0 ? 2.2f : 0.7f;
-	const float Out = Index == Shots.Num() - 1 ? 2.2f : 0.6f;
+	// Shots without their own voice line continue the previous one: they are plain cuts.
+	const bool bCutIn = Index > 0 && Shots[Index].Voice.IsNone();
+	const bool bCutOut = Shots.IsValidIndex(Index + 1) && Shots[Index + 1].Voice.IsNone();
+	const float In = Index == 0 ? 2.2f : bCutIn ? 0.01f : 0.7f;
+	const float Out = Index == Shots.Num() - 1 ? 2.2f : bCutOut ? 0.01f : 0.6f;
 	return FMath::Max(1.f - FMath::Clamp(Time / In, 0.f, 1.f), FMath::Clamp((Time - Shots[Index].Duration + Out) / Out, 0.f, 1.f));
 }
 
@@ -61,6 +64,7 @@ void ASutureCinematic::BeginShot()
 {
 	Time = 0.f;
 	for (TActorIterator<ASutureProp> It(GetWorld()); It; ++It) It->Restart();
+	if (Shots[Index].Voice.IsNone()) return;
 	if (Voice) Voice->FadeOut(0.2f, 0.f);
 	Voice = nullptr;
 	if (USoundBase* S = USutureFxLib::FindSound(Shots[Index].Voice)) Voice = UGameplayStatics::SpawnSound2D(this, S);

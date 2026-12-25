@@ -1,0 +1,32 @@
+{
+ "SM_Ring": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Disc": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Arc": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Barrier": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Bolt": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Shard": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ }
+}

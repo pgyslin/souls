@@ -1,0 +1,92 @@
+{
+ "SM_Longsword": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Greatsword": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Dagger": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_DaggerL": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Bow": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Staff": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Mace": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Revolver": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_RiftBlade": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Gauntlet": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Scythe": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_ClockBlade": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_RustSword": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Maul": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Anchorblade": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_KingMaul": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_KiteShield": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_RoundShield": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ }
+}
