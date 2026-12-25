@@ -28,5 +28,50 @@
   "folder": "/Game/FX",
   "nanite": false,
   "collision": "none"
+ },
+ "SM_Quad": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Crescent": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Pillar": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Cone": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Dome": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Ball": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Helix": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Spike": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Arrow": {
+  "folder": "/Game/FX",
+  "nanite": false,
+  "collision": "none"
  }
 }

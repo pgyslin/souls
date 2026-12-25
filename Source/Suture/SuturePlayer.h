@@ -30,6 +30,9 @@ public:
 
 	/** Applies class, level and equipment from the player state. */
 	void ApplyProfile(bool bRefill);
+	/** Body of a class without a player behind it, for the menu. */
+	void ShowAs(FName Class);
+	void ShowAttack(FName Attack, float Yaw);
 
 	// --- Input -------------------------------------------------------------
 	void Move(const FVector2D& Axis);
@@ -46,6 +49,13 @@ public:
 	float GetCooldown(FName Attack) const;
 	const FSutureClassRow* GetClassRow() const { return ClassRow; }
 	class ASutureAnchor* FindAnchor() const;
+	class ASutureNpc* FindNpc() const;
+	class ASutureFind* FindObject() const;
+
+	/** Shakes the view; 1 is a very strong blow. */
+	void AddShake(float Amount);
+	bool IsSprinting() const { return bSprinting; }
+	bool WantsGuard() const { return bWantGuard; }
 
 	UPROPERTY(Replicated) int32 Flasks = 4;
 	UPROPERTY(Replicated) int32 MaxFlasks = 4;
@@ -72,12 +82,15 @@ protected:
 	virtual void OnAttackStrike(const FSutureAttackRow& Row) override;
 
 private:
+	/** The test bot shows the attacks one by one. */
+	friend class USutureBot;
 	bool CanAct(bool bDodge) const;
 	bool TryNow(ESutureInput Input);
 	bool StartAttack(FName Attack);
 	float ChooseYaw(bool bUseInput) const;
 	FVector ChooseAim(const FSutureAttackRow& Row) const;
 	void UpdateCamera(float Dt);
+	void Wear(const FSutureClassRow& Row, FName Class);
 
 	const FSutureClassRow* ClassRow = nullptr;
 	FName LoadedClass;
@@ -95,4 +108,5 @@ private:
 	FVector SafeSpot = FVector::ZeroVector;
 	float SafeTimer = 0.f;
 	float Kick = 0.f;
+	float Trauma = 0.f;
 };

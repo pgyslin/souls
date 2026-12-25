@@ -206,9 +206,162 @@ def WorldShard(e):
 def Vortex(e):
     for k in range(7):
         a = np.linspace(0, 5.5, 90); R = 30 + 125 * (a / 5.5) ** 1.3; G = [[(C(x + k * TAU / 7) * r * q, S(x + k * TAU / 7) * r * q, -30 * (1 - i / 89) ** 2 + 6 * S(k)) for q in np.linspace(.84, 1.12, 5)] for i, (x, r) in enumerate(zip(a, R))]; G = np.array(G); n = 90 * 5; uv = np.stack(np.meshgrid(np.linspace(0, 1, 90), 1 - np.abs(np.linspace(-1, 1, 5)), indexing="ij"), -1).reshape(-1, 2); i = np.arange(n).reshape(90, 5); e.add(G, np.stack([i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()], 1), "FX", None, uv)
+# --- Life of the valley: camp, hamlet, chapel, beacons ---
+def cloth(e, G, mat, dirt=.25):
+    G = np.asarray(G, float); c = np.zeros((G.shape[0] * G.shape[1], 4)); c[:, 1] = .85; c[:, 3] = dirt; e.grid(G, mat, 0, 1, False, c); e.grid(G[:, ::-1] - [0, 0, .02], mat, 0, 1, False, c)
+def Tent(e):
+    """Ridge tent, open to the front."""
+    for y in (-1.7, 1.7): [e.tube([(s * 1.75, y, -.4), (0, y, 2.35), (-s * .22, y, 2.65)], .045, "Wood", 7) for s in (-1, 1)]
+    e.tube([(0, -2.0, 2.33), (0, 2.0, 2.33)], .045, "Wood", 7); u, v = np.meshgrid(np.linspace(-1, 1, 25), np.linspace(-1.75, 1.75, 17), indexing="ij"); z = 2.33 - 2.25 * np.abs(u) ** .93 - .10 * np.sin(np.abs(u) * PI) * (1 + .4 * np.cos(v * 3.4)); cloth(e, np.stack([u * 1.75, v * (1 + .05 * np.abs(u)), z + .02], -1), "ClothRag")
+    u, w = np.meshgrid(np.linspace(-1, 1, 21), np.linspace(0, 1, 9), indexing="ij"); cloth(e, np.stack([u * 1.7 * (1 - w * .98), 1.7 + .05 * np.sin(u * 9), .05 + 2.2 * w * np.ones_like(u)], -1), "ClothRag", .4)
+    for s in (-1, 1): [e.tube([(s * 1.72, y, .1), (s * 2.35, y, -.15)], .012, "Leather", 5) for y in (-1.6, 0, 1.6)]
+    e.block((.55, .35, .12), (.85, 1.9, .16), "ClothBrown", 4, bevel=.06); e.block((.55, 1.05, .25), (.6, .32, .16), "ClothWhite", 4, bevel=.07); e.block((-.9, 1.0, .28), (.6, .5, .5), "Plank", 14)
+def Campfire(e):
+    [e.block((C(a) * .72, S(a) * .72, .06), (.34, .26, .26), "Rock", math.degrees(a) + 90, e.r.uniform(-14, 14), 0, rough=.05, bevel=.07) for a in np.linspace(0, TAU, 12)[:-1]]
+    for i in range(6): a = TAU * i / 6 + .3; e.tube([(C(a) * .52, S(a) * .52, .04), (C(a + 2.6) * .06, S(a + 2.6) * .06, .48)], .055, "Wood", 7)
+    [e.block((*(e.r.normal(size=2) * .16), .08 + .1 * e.r.random()), (.13, .13, .11), "GlowEmber" if i % 3 else "Black", *e.r.uniform(0, 180, 3), rough=.02) for i in range(24)]
+    for s in (-1, 1): e.tube([(s * .95, .1, -.2), (s * .82, .05, 1.35)], .028, "Rust", 7)
+    e.tube([(-.95, .05, 1.32), (.95, .05, 1.32)], .022, "Rust", 7); e.lathe([(0, 0), (.16, .02), (.22, .12), (.21, .26), (.23, .28)], "DarkSteel", (0, .05, .82), 20); e.tube([(-.21, .05, 1.08), (0, .05, 1.31), (.21, .05, 1.08)], .010, "DarkSteel", 6)
+def LogSeat(e): e.tube([(-1.05, 0, .25), (0, .03, .27), (1.05, 0, .24)], [.24, .22, .23], "Bark", 14); [e.lathe([(0, 0), (.225, 0)], "Plank", (s * 1.05, 0, .245), 14, rot(0, 90 * s)) for s in (-1, 1)]; [e.block((s * .6, 0, .02), (.24, .5, .2), "Rock", 10 * s, bevel=.06) for s in (-1, 1)]
+def wheel(e, c, r, axis=0):
+    a = np.linspace(0, TAU, 37); c = np.array(c, float); P = np.stack([a * 0, np.cos(a), np.sin(a)], 1); e.tube(c + P * r, .055, "Wood", 8); e.tube(c + P * (r + .055), .022, "Rust", 6); [e.tube([c, c + np.array([0, C(b), S(b)]) * r], .032, "Wood", 6) for b in np.linspace(0, TAU, 9)[:-1]]; e.tube([c - [.14, 0, 0], c + [.14, 0, 0]], .10, "Wood", 10)
+def Cart(e):
+    """Handcart with hay and sacks."""
+    [e.block((-.55 + .275 * i, 0, .82), (.26, 2.5, .06), "Plank", rough=.008) for i in range(5)]
+    for s in (-1, 1): wheel(e, (s * .92, .15, .62), .60); [e.block((s * .70, 0, .98 + .2 * j), (.05, 2.5, .17), "Plank", rough=.008) for j in range(3)]; e.tube([(s * .55, -1.2, .80), (s * .42, -2.6, .72)], .045, "Wood", 7); e.tube([(s * .55, 1.05, .8), (s * .55, 1.15, -.1)], .04, "Wood", 7)
+    e.tube([(-.95, .15, .62), (.95, .15, .62)], .05, "Wood", 8); [e.block((0, 1.25, .98 + .2 * j), (1.4, .05, .17), "Plank", rough=.008) for j in range(3)]
+    e.fuse(lambda q: [q.ball((x, y, z), r, "x") for x, y, z, r in ((-.2, .55, 1.12, (.45, .5, .38)), (.3, .2, 1.05, (.35, .45, .30)))], "ClothOchre", .06, 2, (.05, .16)); [e.ball((x, y, 1.02), (.24, .30, .22), "ClothRag", 14) for x, y in ((-.3, -.55), (.25, -.75))]
+def Well(e):
+    e.arc((0, 0), 1.05, -1, 1.85, 0, TAU, "Stone", bh=.30, bw=.55, depth=.25); e.arc((0, 0), .80, -1, 1.80, 0, TAU, "StoneDark", -1, bh=.30, bw=.5, depth=.2); [e.block((C(a) * .94, S(a) * .94, .90), (.36, .55, .14), "Stone", math.degrees(a), rough=.015) for a in np.linspace(0, TAU, 13)[:-1]]; e.lathe([(0, .30), (.82, .30)], "Black", n=20)
+    for s in (-1, 1): e.block((s * .98, 0, 1.55), (.13, .13, 3.2), "Wood", rough=.01); e.tube([(s * .98, 0, 2.4), (s * .98, .72, 2.85)], .04, "Wood", 6); e.tube([(s * .98, 0, 2.4), (s * .98, -.72, 2.85)], .04, "Wood", 6)
+    e.tube([(-1.25, 0, 2.05), (1.25, 0, 2.05)], .085, "Wood", 10); e.tube([(1.25, 0, 2.05), (1.32, 0, 2.05), (1.32, .28, 1.9), (1.50, .28, 1.9)], .02, "Rust", 6); e.tube([(.1, .07, 2.05), (.1, .07, 1.25)], .014, "Leather", 5); e.lathe([(0, 0), (.13, 0), (.17, .28), (.15, .28), (.12, .04)], "Plank", (.1, .07, .96), 16)
+    for q in (-1, 1):
+        for j in range(4): e.blocks([(-1.3 + .37 * i + .18 * (j % 2), q * (.90 - .25 * j), 2.72 + .17 * j) for i in range(8)], (.35, .40, .045), rot(0, 0, -34 * q).T[None].repeat(8, 0), "Roof", rough=.006, bevel=.01)
+def Windmill(e):
+    """Stone tower mill. The sails are a separate, turning mesh: WindmillSails at (0, -3.2, 9.6)."""
+    r = lambda z: 3.0 - .085 * z
+    for i, z in enumerate(np.arange(DEEP, 9.2, 2.2)): e.arc((0, 0), r(z + 1.1), z, 2.2, 0, TAU, "Wall", bh=.36, bw=.7, hole=(lambda u, v, a, b, R=r(z + 1.1), z=z: abs(u - R * 1.5 * PI) < .62 + a * .5 and v + z < 2.2) if z < 2.2 else slit([r(z + 1.1) * 1.5 * PI], .7, 1.7, .22) if i % 2 else None)
+    e.lathe([(2.55, DEEP), (2.0, 9.2)], "StoneDark", n=24); e.block((0, -2.86, 1.05), (1.15, .10, 2.15), "Plank", 0, 0, -3); [e.block((0, -2.93, z), (1.15, .05, .12), "Rust", 0, 0, -3) for z in (.5, 1.6)]; e.block((0, -2.95, 2.3), (1.8, .5, .3), "Stone")
+    for j in range(11): t = j / 11; rr = 2.75 * (1 - t) ** .75 + .08; n = max(5, int(TAU * rr / .5)); a = (np.arange(n) + .5 * (j % 2)) * TAU / n; e.blocks(np.stack([np.cos(a) * rr, np.sin(a) * rr, np.full(n, 9.35 + 2.9 * t)], 1), (.05, TAU * rr / n * 1.03, .52), [(rot(math.degrees(x)) @ rot(0, 48)).T for x in a], "Roof", rough=.006, bevel=.012)
+    e.lathe([(2.7, 9.2), (1.9, 10.7), (0, 12.3)], "StoneDark", n=22); e.tube([(0, 0, 9.6), (0, -3.4, 9.6)], .17, "Wood", 12); e.tube([(0, 0, 12.2), (0, 0, 13.4)], [.05, .01], "Rust", 7)
+def WindmillSails(e):
+    e.lathe([(0, .12), (.34, .08), (.38, -.10), (.0, -.14)], "Rust", n=18, R=rot(0, 0, 90))
+    for i in range(4):
+        R = rot(0, 90 * i + 12); q = lambda P: np.asarray(P, float) @ R.T; L = 5.6; e.tube(q([(0, 0, 0), (0, 0, L)]), [.09, .045], "Wood", 8); [e.tube(q([(0, 0, z), (1.15, .16, z)]), .022, "Wood", 5) for z in np.arange(1.0, L, .46)]; e.tube(q([(1.15, .16, 1.0), (1.15, .16, L - .1)]), .025, "Wood", 5)
+        u, v = np.meshgrid(np.linspace(0, 1, 7), np.linspace(0, 1, 15), indexing="ij"); top = [1., .72, 1., .45][i]; G = np.stack([u * 1.15, .16 * u + .05 * np.sin(v * 14) * u - .02, 1.0 + (L - 1.1) * v * (top - .10 * np.abs(np.sin(u * 8)) * (top < 1))], -1); cloth(e, (G.reshape(-1, 3) @ R.T).reshape(G.shape), "ClothRag")
+def Chapel(e):
+    """Small ruined chapel, open roof, altar at the back."""
+    gable = lambda u: 4.6 + 3.0 * (1 - abs(u - 3.4) / 3.4) + .2 * S(u * 3)
+    e.flat((-3.4, -5), (3.4, -5), DEEP, 7.8 - DEEP, "Wall", thick=.8, bw=.7, bh=.38, top=lambda u: gable(u) - DEEP * 0, hole=arch_hole(3.4, 1.9, 2.5)); archway(e, 0, 1.9, 0, 2.5, -5, 1.0, n=9); e.flat((3.4, 5), (-3.4, 5), DEEP, 7.8 - DEEP, "Wall", thick=.8, bw=.7, bh=.38, top=gable, hole=lambda u, v, a, b: (u - 3.4) ** 2 + (v + DEEP - 4.3) ** 2 < .95 ** 2)
+    for s, k in ((1, 0.), (-1, 1.)): a, b = ((3.4, -5), (3.4, 5)) if s > 0 else ((-3.4, 5), (-3.4, -5)); e.flat(a, b, DEEP, 4.6 - DEEP, "Wall", thick=.8, bw=.7, bh=.38, top=lambda u, k=k: 4.6 - 2.4 * k * math.exp(-((u - 6.5) / 1.6) ** 2), hole=slit([2.2, 5., 7.8], 1.7, 3.5, .30)); [e.block((s * 3.95, y, 1.2), (.7, .8, 6.0), "Stone", rough=.02) for y in (-3.8, 0, 3.8)]
+    for y in (-4.2, -2.4, -.6, 3.2): [e.tube([(s * 3.4, y, 4.5), (0, y, 7.3)], .11, "Wood", 7) for s in (-1, 1)]
+    for s in (-1, 1):
+        for j in range(9):
+            for i in range(20):
+                if (i > 9 and s > 0 and j < 8) or e.r.random() < .16: continue
+                e.block((s * (3.75 - .40 * j), -4.8 + .5 * i, 4.35 + .33 * j), (.52, .48, .05), "Roof", 0, 40 * s, 0, rough=.008, bevel=.01)
+    paving(e, -3, 3, -4.6, 4.6, .08, "Slab", .9, .08, .2); e.blocks([(0, 3.6, .35), (0, 3.6, .95)], [(1.8, .8, .8), (2.1, 1.0, .16)], None, "Stone", rough=.02); anchor(e, (0, 4.45, 2.0), 1.7, "Gold"); [e.lathe([(.05, 0), (.045, h), (0, h)], "ClothWhite", (x, 3.5, 1.03), 9) or e.ball((x, 3.5, 1.06 + h), (.018, .018, .035), "GlowGold", 8) for x, h in ((-.8, .22), (-.65, .14), (-.5, .30), (.55, .2), (.72, .26), (.85, .12))]
+    for y in (-2.6, -1.2, .2): [e.block((s * 1.6, y, .48), (1.9, .38, .07), "Plank", 3 * s) or [e.block((s * 1.6 + x, y, .25), (.08, .34, .45), "Wood") for x in (-.8, .8)] for s in (-1, 1)]
+    e.rocks((2.4, 2.2, .05), 1.3, 26, (.5, .34, .28), "Wall")
+def Signpost(e):
+    e.tube([(0, 0, -.5), (.02, 0, 1.3), (-.02, .02, 2.7)], [.085, .075, .06], "Wood", 9)
+    for z, y, l, p in ((2.35, 12, 1.15, 4), (2.0, 172, 1.0, -5), (1.62, -52, .95, 3)): R = rot(y, p); [e.blocks([R @ np.array([l * .5, -.09, 0]) + [0, 0, z]], [(l, .045, .22)], R.T[None], "Plank", rough=.010), e.blocks([R @ np.array([l + .04, -.09, 0]) + [0, 0, z]], [(.155, .045, .155)], (R @ rot(0, 45)).T[None], "Plank")]
+def Shrine(e):
+    """Roadside altar with candles."""
+    e.blocks([(0, 0, -.1), (0, .05, .35), (0, .05, .72)], [(1.7, 1.2, .5), (1.3, .85, .5), (1.5, 1.05, .14)], None, "Stone", rough=.02); [e.block((s * .55, .25, 1.45), (.2, .28, 1.35), "Stone", rough=.015) for s in (-1, 1)]; e.block((0, .42, 1.4), (1.0, .12, 1.3), "StoneDark"); [e.block((s * .40, .22, 2.32), (1.05, .72, .13), "Stone", 0, 27 * s, rough=.015) for s in (-1, 1)]; anchor(e, (0, .30, 1.50), .85, "Gold")
+    for i in range(11): x, y, h = e.r.uniform(-.62, .62), e.r.uniform(-.38, -.02), e.r.uniform(.06, .24); e.lathe([(.032, 0), (.028, h), (0, h)], "ClothWhite", (x, y, .79), 8); e.ball((x, y, .82 + h), (.012, .012, .028), "GlowGold", 7)
+def Beacon(e):
+    """Signal beacon: stone drum, iron basket and logs, waiting for a flame."""
+    e.arc((0, 0), 1.35, DEEP, 1.5 - DEEP, 0, TAU, "Stone", bh=.42, bw=.75); e.lathe([(1.1, DEEP), (1.1, 1.4), (0, 1.4)], "StoneDark", n=22); [e.block((C(a) * 1.25, S(a) * 1.25, 1.58), (.5, .78, .2), "Stone", math.degrees(a), rough=.015) for a in np.linspace(0, TAU, 12)[:-1]]
+    for i in range(10): a = TAU * i / 10; e.tube([(C(a) * .5, S(a) * .5, 1.45), (C(a) * .85, S(a) * .85, 2.0), (C(a) * 1.0, S(a) * 1.0, 2.9), (C(a) * 1.12, S(a) * 1.12, 3.05)], [.04, .04, .035, .01], "Rust", 6)
+    a = np.linspace(0, TAU, 33); [e.tube(np.stack([np.cos(a) * r, np.sin(a) * r, a * 0 + z], 1), .04, "Rust", 7) for r, z in ((.72, 1.8), (.95, 2.5), (1.0, 2.9))]
+    for i in range(16): b = e.r.uniform(0, TAU); q = e.r.uniform(.1, .5); e.tube([(C(b) * q - S(b) * .7, S(b) * q + C(b) * .7, 1.75 + .07 * i), (C(b) * q + S(b) * .7, S(b) * q - C(b) * .7, 1.80 + .07 * i)], .075, "Bark" if i % 3 else "Wood", 8)
+def BeaconFire(e):
+    """Tongues of flame for a lit beacon."""
+    for i in range(15): a = i * 2.4; r = .62 * math.sqrt(i / 15); h = 1.9 - 1.5 * r + e.r.uniform(-.2, .3); t = np.linspace(0, 1, 9); P = np.stack([C(a) * r * (1 - .5 * t) + .10 * np.sin(t * 7 + i), S(a) * r * (1 - .5 * t) + .10 * np.cos(t * 6 + i), h * t], 1); e.tube(P, np.interp(t, [0, .25, 1], [.10, .19, .004]), "GlowEmber" if i % 4 else "GlowGold", 8)
+def Forge(e):
+    """Open smithy: roof on posts, hearth, anvil, rack."""
+    for x in (-2.6, 2.6): [e.block((x, y, 1.25), (.2, .2, 3.5 if y < 0 else 3.0), "Wood", rough=.012) for y in (-1.9, 1.9)]
+    [e.tube([(-3.0, y, z), (3.0, y, z)], .10, "Wood", 8) for y, z in ((-1.9, 2.98), (1.9, 2.72))]; [e.blocks([(-3.0 + .43 * i + .2 * (j % 2), -2.35 + .52 * j, 3.17 - .037 * j) for i in range(15)], (.42, .60, .05), rot(0, 0, -4).T[None].repeat(15, 0), "Roof", rough=.008, bevel=.01) for j in range(10)]
+    e.blocks([(-1.5, 1.2, .1), (-1.5, 1.2, .62)], [(1.7, 1.3, .9), (1.8, 1.4, .18)], None, "Brick", rough=.02); [e.block((-1.5 + x, 1.2 + y, .82), (w, d, .24), "Brick", rough=.02) for x, y, w, d in ((0, .6, 1.8, .22), (-.8, 0, .22, 1.2), (.8, 0, .22, 1.2))]; [e.block((-1.5 + e.r.normal() * .28, 1.1 + e.r.normal() * .2, .76 + .06 * e.r.random()), (.15, .15, .12), "GlowEmber" if i % 3 else "Black", *e.r.uniform(0, 180, 3), rough=.02) for i in range(40)]
+    e.flat((-2.4, 1.95), (-.6, 1.95), 0, 2.4, "Brick", thick=.5); e.lathe([(.55, 0), (.30, .9), (.26, 2.6), (.32, 2.65)], "Brick", (-1.5, 1.75, 2.2), 14)
+    e.tube([(.55, -.25, -.1), (.55, -.25, .52)], [.30, .26], "Wood", 14); e.block((.55, -.25, .60), (.28, .22, .16), "DarkSteel"); e.block((.55, -.25, .76), (.62, .22, .17), "DarkSteel", bevel=.03); e.tube([(.85, -.25, .78), (1.12, -.25, .81)], [.085, .01], "DarkSteel", 10)
+    e.lathe([(0, 0), (.32, 0), (.36, .55), (.33, .55), (.30, .45), (0, .45)], "Plank", (1.6, .4, 0), 18); e.block((2.3, 1.2, 1.2), (.08, 1.4, .9), "Plank"); [e.tube([(2.22, .7 + .22 * i, 1.55), (2.20, .7 + .22 * i, .95)], [.018, .03], "Steel" if i % 2 else "Rust", 6) for i in range(5)]; [e.ball((-2.2 + .3 * i, -1.0 + .2 * (i % 2), .1), (.17, .16, .14), "Black", 9) for i in range(4)]
+def Inn(e):
+    """Roadside inn: stone ground floor, timbered upper floor, porch with a bar, lanterns and a hanging sign. The door faces -Y."""
+    X, Y = 5.0, 3.6; door = lambda u, v, a, b: abs(u - 6.6) < .75 + a * .5 and v + DEEP < 2.45; win = lambda xs: (lambda u, v, a, b: any(abs(u - x) < .55 + a * .5 and 1.05 < v + DEEP < 2.2 for x in xs))
+    e.flat((-X, -Y), (X, -Y), DEEP, 3.0 - DEEP, "Wall", thick=.7, bw=.62, bh=.36, depth=.25, hole=lambda *q: door(*q) or win([2.0])(*q)); e.flat((X, -Y), (X, Y), DEEP, 3.0 - DEEP, "Wall", thick=.7, bw=.62, bh=.36, hole=win([3.6])); e.flat((X, Y), (-X, Y), DEEP, 3.0 - DEEP, "Wall", thick=.7, bw=.62, bh=.36, hole=win([2.5, 7.5])); e.flat((-X, Y), (-X, -Y), DEEP, 3.0 - DEEP, "Wall", thick=.7, bw=.62, bh=.36, hole=win([3.6]))
+    for x, y, w in ((-3.0, -Y, 0), (-2.5, Y, 0), (2.5, Y, 0), (X, 0, 90), (-X, 0, 90)): R = rot(w); x, y = x * (1.028 if w else 1), y * (1 if w else 1.04); e.block((x, y, 1.62), (1.15, .06, 1.15), "GlowGold", w); [e.block(np.array([x, y, 1.62]) + R @ np.array([d, 0, 0]), (.06, .16, 1.2), "Wood", w) for d in (-.56, 0, .56)]; [e.block((x, y, 1.62 + d), (1.2, .16, .06), "Wood", w) for d in (-.56, 0, .56)]
+    e.block((1.6, -Y - .02, 1.2), (1.35, .12, 2.45), "Plank", rough=.01); [e.block((1.6, -Y - .10, z), (1.35, .04, .10), "Rust") for z in (.5, 1.9)]; e.ball((2.1, -Y - .14, 1.2), (.05, .05, .05), "Brass", 10); e.block((1.6, -Y - .1, 2.58), (2.0, .75, .3), "Wood", rough=.015)
+    # Upper floor, wider than the walls below: plaster between beams.
+    U, W = X + .35, Y + .35; e.block((0, 0, 4.2), (2 * U - .2, 2 * W - .2, 2.2), "ClothOchre", rough=.02, bevel=.04)
+    for z in (3.12, 5.28): [e.block((0, q * W, z), (2 * U + .3, .24, .26), "Wood", rough=.015) for q in (-1, 1)]; [e.block((q * U, 0, z), (.24, 2 * W + .3, .26), "Wood", rough=.015) for q in (-1, 1)]
+    for q in (-1, 1):
+        for i in range(7): e.block((-U + 2 * U * i / 6, q * W, 4.2), (.2, .2, 2.0), "Wood", rough=.012)
+        for i in range(5): e.block((q * U, -W + 2 * W * i / 4, 4.2), (.2, .2, 2.0), "Wood", rough=.012)
+        for i in (0, 5): x = -U + 2 * U * (i + .5) / 6; s = 1 if i else -1; e.tube([(x - s * .8, q * W, 3.3), (x + s * .8, q * W, 5.1)], .08, "Wood", 6)
+        for i in (1, 4): x = -U + 2 * U * (i + .5) / 6; e.block((x, q * W, 4.25), (.95, .12, 1.1), "GlowGold"); [e.block((x + d, q * (W + .06), 4.25), (.05, .08, 1.15), "Wood") for d in (-.48, 0, .48)]; [e.block((x, q * (W + .06), 4.25 + d), (1.02, .08, .05), "Wood") for d in (-.55, 0, .55)]; e.block((x, q * (W + .18), 3.62), (1.15, .3, .22), "Plank"); [e.ball((x - .4 + .2 * j, q * (W + .18), 3.78), (.12, .12, .10), "ClothGreen" if j % 2 else "ClothRed", 9) for j in range(5)]
+    # Steep roof with worn tiles, gables and a chimney.
+    ridge, run = 8.4, W + .75
+    for s in (-1, 1):
+        A = math.degrees(math.atan2(ridge - 5.2, run)); L = math.hypot(ridge - 5.2, run); n = 13
+        e.block((0, s * run / 2, (ridge + 5.2) / 2 - .10), (2 * U + .7, L, .10), "Plank", 0, 0, -A * s)
+        for j in range(n):
+            t = (j + .4) / n; m = 23; e.blocks([(-U - .45 + (2 * U + .9) * (i + .5 * (j % 2)) / m, s * run * (1 - t), 5.2 + (ridge - 5.2) * t + .03 + .03 * S(i * 1.7 + j)) for i in range(m + 1)], ((2 * U + .9) / m * .97, L / n * 1.25, .06), rot(0, 0, -A * s).T[None].repeat(m + 1, 0), "Roof", rough=.010, bevel=.014)
+        for k in range(12): h = (k + .5) / 12; e.block((s * (U - .02), 0, 5.35 + (ridge - 5.5) * h), (.16, 2 * run * (1 - h) * .92, (ridge - 5.5) / 12 + .02), "Plank", rough=.01)
+        [e.tube([(s * (U + .42), q * (run + .08), 5.1), (s * (U + .42), 0, ridge + .12)], .10, "Wood", 7) for q in (-1, 1)]
+    e.tube([(-U - .6, 0, ridge + .10), (0, 0, ridge - .02), (U + .6, 0, ridge + .10)], .13, "Wood", 8); e.blocks([(-3.2, 1.4, 5.6 + .42 * i) for i in range(10)], (1.15, 1.0, .41), None, "Brick", rough=.03); e.block((-3.2, 1.4, 9.85), (1.4, 1.25, .2), "Stone", rough=.02)
+    # Porch, bar and what stands around it.
+    for x in (-4.9, -1.0, 3.6): e.tube([(x, -Y - 2.5, -.8), (x, -Y - 2.5, 2.75)], .12, "Wood", 8); e.tube([(x, -Y - 2.5, 2.0), (x + (.6 if x < 3 else -.6), -Y - 2.5, 2.7)], .06, "Wood", 6)
+    e.tube([(-5.2, -Y - 2.5, 2.8), (3.9, -Y - 2.5, 2.8)], .11, "Wood", 8); [e.blocks([(-5.1 + .47 * i + .2 * (j % 2), -Y - 2.85 + .5 * j, 2.86 + .085 * j) for i in range(20)], (.46, .58, .05), rot(0, 0, 9.6).T[None].repeat(20, 0), "Roof", rough=.008, bevel=.01) for j in range(6)]; paving(e, -5.2, 3.9, -Y - 2.7, -Y - .4, .10, "Plank", 1.0, .1, .10)
+    [e.block((-3.0, -Y - 2.3, .22 + .24 * j), (3.0, .10, .23), "Plank", rough=.008) for j in range(4)]; e.block((-3.0, -Y - 2.2, 1.16), (3.4, .62, .10), "Wood", rough=.012, bevel=.02); [e.block((-3.0 + s * 1.5, -Y - 2.0, .55), (.12, .5, 1.1), "Wood") for s in (-1, 1)]
+    for i, (x, y) in enumerate(((-4.2, -2.25), (-3.7, -2.05), (-2.1, -2.3), (-1.8, -2.1))): e.lathe([(0, 0), (.075, 0), (.08, .17), (.066, .17), (.06, .03), (0, .03)], "Plank" if i % 2 else "Brass", (x, -Y + y, 1.21), 14); e.tube([(x + .075, -Y + y, 1.24), (x + .13, -Y + y, 1.28), (x + .075, -Y + y, 1.35)], .012, "Rust", 6)
+    for x, y, z in ((3.0, -.75, .1), (3.75, -.85, .1), (3.4, -.8, 1.12), (5.95, -1.2, -.2), (6.0, .1, -.2)): e.lathe([(0, 0), (.32, 0), (.39, .3), (.42, .5), (.39, .7), (.32, 1.0), (0, 1.0)], "Plank", (x, (-Y if x < 5 else 0) + y, z), 20); [e.lathe([(r - .01, h - .035), (r + .012, h - .03), (r + .012, h + .03), (r - .01, h + .035)], "Rust", (x, (-Y if x < 5 else 0) + y, z), 20) for r, h in ((.375, .18), (.424, .5), (.375, .82))]
+    for x in (-4.9, 3.6): e.tube([(x, -Y - 2.6, 2.5), (x, -Y - 2.95, 2.55)], .025, "Rust", 6); e.lathe([(0, -.32), (.10, -.30), (.13, -.02), (.05, .06), (0, .08)], "GlowGold", (x, -Y - 2.95, 2.35), 12); [e.tube([(x + C(a) * .13, -Y - 2.95 + S(a) * .13, 2.02), (x + C(a) * .15, -Y - 2.95 + S(a) * .15, 2.34), (x, -Y - 2.95, 2.5)], .012, "DarkSteel", 5) for a in np.linspace(0, TAU, 7)[:-1]]
+    # Sign: a flame in an iron ring, on a bracket over the road.
+    e.tube([(4.6, -W, 4.6), (4.6, -W - 2.0, 4.75)], .06, "DarkSteel", 8); e.tube([(4.6, -W, 3.7), (4.6, -W - .8, 4.2), (4.6, -W - 1.5, 4.7)], .035, "DarkSteel", 7); [e.tube([(4.6, -W - y, 4.7), (4.6, -W - y, 4.3)], .015, "Rust", 5) for y in (.7, 1.7)]
+    e.block((4.6, -W - 1.2, 3.75), (.10, 1.35, 1.05), "Plank", rough=.012, bevel=.03); a = np.linspace(0, TAU, 33)
+    for s in (-1, 1): e.tube(np.stack([a * 0 + 4.6 + s * .07, -W - 1.2 + .40 * np.cos(a), 3.75 + .40 * np.sin(a)], 1), .028, "Brass", 7); [e.tube([(4.6 + s * .08, -W - 1.2 + d, 3.48), (4.6 + s * .09, -W - 1.2 + d * 1.5, 3.68), (4.6 + s * .08, -W - 1.2 + d * .3, 3.78 + h)], [.05, .065, .005], "GlowEmber", 8) for d, h in ((-.12, .12), (0, .28), (.12, .16))]
+def Valve(e):
+    """Hand wheel on a pipe that feeds the cables of the ravine."""
+    e.tube([(0, .1, -1.0), (0, .1, .7), (0, .1, 1.0)], .24, "RustPlate", 18); e.lathe([(.36, 0), (.36, .1), (0, .1)], "Rust", (0, .1, .62), 20); e.tube([(-1.3, .1, .28), (1.3, .1, .28)], .17, "RustPlate", 16); [e.lathe([(.25, -.05), (.25, .05), (.1, .05)], "Rust", (x, .1, .28), 18, rot(0, 90)) for x in (-1.2, -.5, .5, 1.2)]
+    e.tube([(0, .1, .95), (0, -.38, 1.15)], .06, "DarkSteel", 10); a = np.linspace(0, TAU, 41); c = np.array([0, -.40, 1.16]); e.tube(np.stack([c[0] + .42 * np.cos(a), a * 0 + c[1], c[2] + .42 * np.sin(a)], 1), .036, "ClothRed", 9); [e.tube([c, c + [.42 * C(b), 0, .42 * S(b)]], .024, "Rust", 7) for b in np.linspace(0, TAU, 6)[:-1]]; e.ball(c, (.08, .07, .08), "Rust", 12)
+    for s in (-1, 1): e.tube([(s * 1.25, .1, .28), (s * 1.9, .2, .5), (s * 2.6, .1, -.4)], .07, "Cable", 9); e.lathe([(0, 0), (.09, 0), (.09, .05), (0, .07)], "GlowArc", (s * .5, -.10, .28), 12, rot(0, 0, 90))
+def Watchtower(e):
+    """Wooden lookout with a ladder."""
+    P = [(-1.5, -1.5), (1.5, -1.5), (1.5, 1.5), (-1.5, 1.5)]
+    for i, (x, y) in enumerate(P):
+        e.tube([(x * 1.25, y * 1.25, -1.2), (x, y, 6.2), (x * .97, y * .97, 8.6)], .13, "Wood", 9); X, Y = P[(i + 1) % 4]
+        for z0, z1 in ((.4, 3.1), (3.1, 5.8)): k0, k1 = 1.25 - .04 * z0, 1.25 - .04 * z1; e.tube([(x * k0, y * k0, z0), (X * k1, Y * k1, z1)], .06, "Wood", 6); e.tube([(x * k1, y * k1, z1), (X * k1, Y * k1, z1)], .07, "Wood", 6)
+        for z in (6.75, 7.15): e.tube([(x, y, z), (X, Y, z)] if i else [(x, y, z), (-.5, y, z)], .05, "Wood", 6)
+    [e.block((-1.75 + .27 * i, 0, 6.15), (.255, 3.7, .07), "Plank", rough=.01) for i in range(14)]; [e.blocks([(-2.1 + .42 * i, q * (1.95 - .42 * j), 8.35 + .28 * j) for i in range(11)], (.41, .52, .05), rot(0, 0, -33 * q).T[None].repeat(11, 0), "Roof", rough=.008, bevel=.01) for q in (-1, 1) for j in range(5)]
+    for x in (-.28, .28): e.tube([(x + .9, -2.6, -.4), (x + .9, -1.75, 6.9)], .04, "Wood", 6)
+    [e.tube([(.62, -2.55 + .121 * z, z), (1.18, -2.55 + .121 * z, z)], .025, "Wood", 5) for z in np.arange(.1, 6.4, .36)]; e.lathe([(.0, .3), (.18, .28), (.26, 0), (.23, 0), (.0, .22)], "Brass", (0, 0, 7.75), 16); banner(e, 0, -1.66, 6.6, 1.0, 2.6, "ClothOchre")
+def StandingStone(e): e.fuse(lambda q: [q.ball((0, 0, .2), (.75, .45, 1.2), "x"), q.ball((.08, .02, 1.7), (.62, .38, 1.4), "x"), q.ball((.12, 0, 2.9), (.42, .30, .75), "x")], "Rock", .09, 2, (.08, .55)); [e.tube([(-.28 + .16 * i, -.44 + .02 * z, 1.1 + .35 * i), (-.05 + .10 * i, -.47, 1.35 + .33 * i), (-.18 + .16 * i, -.44, 1.62 + .30 * i)], .020, "GlowTime", 6) for i, z in ((0, 0), (1, 1), (2, 2))]
+def WoodFence(e): [e.tube([(x, 0, -.5), (x + .03, .02, 1.15 + .1 * S(x * 5))], [.075, .06], "Wood", 7) for x in (-2, 0, 2)]; [e.tube([(-2.25, -.07, z), (0, -.07 + .02, z + d), (2.25, -.07, z - d)], .048, "Wood", 7) for z, d in ((.45, .04), (.9, -.05))]
+def Scarecrow(e):
+    e.tube([(0, 0, -.5), (0, 0, 2.1)], .05, "Wood", 7); e.tube([(-.85, 0, 1.55), (.85, 0, 1.6)], .04, "Wood", 7); u, v = np.meshgrid(np.linspace(0, TAU, 25), np.linspace(0, 1, 12), indexing="ij"); r = .20 + .16 * v; cloth(e, np.stack([np.cos(u) * r * 1.25, np.sin(u) * r * .8, 1.62 - v * (1.0 + .12 * np.sin(u * 5))], -1), "ClothBrown", .5)
+    for s in (-1, 1): cloth(e, np.stack([s * (.15 + .6 * v), .10 * np.cos(u), 1.60 + .10 * np.sin(u) - .10 * v * (np.sin(u) < 0)], -1), "ClothBrown", .5)
+    e.ball((0, 0, 1.90), (.15, .15, .18), "ClothRag", 14); e.lathe([(.36, 0), (.17, .04), (.12, .24), (0, .28)], "ClothOchre", (0, 0, 2.0), 18); [e.ball((s * .055, -.14, 1.93), (.022, .012, .022), "Black", 8) for s in (-1, 1)]
+def Garden(e):
+    """Vegetable rows."""
+    for j in range(4):
+        y = -1.35 + .9 * j; x = np.linspace(-2.2, 2.2, 14); e.tube(np.stack([x, y + .03 * np.sin(x * 4), x * 0 - .02], 1), .20, "Bark", 9)
+        for i in range(9): p = np.array([-2 + .5 * i + e.r.normal() * .04, y, .16]); [e.tube([p, p + [C(b) * .09, S(b) * .09, .10], p + [C(b) * .17, S(b) * .17, .05]], [.03, .045, .004], "ClothGreen", 5) for b in np.linspace(0, TAU, 7)[:-1]]; j % 2 and e.ball(p + [0, 0, .05], (.075, .075, .07), "ClothOchre", 10)
+def IronPiece(e): e.block((0, 0, .08), (.42, .16, .10), "Steel", 20, bevel=.03); e.block((.05, .02, .18), (.40, .15, .10), "Steel", -14, bevel=.03); e.tube([(-.2, -.06, .24), (.2, .06, .25)], .012, "Brass", 6)
+def Medallion(e): a = np.linspace(0, TAU, 40); e.lathe([(0, .02), (.13, .02), (.15, .03), (.15, 0), (0, 0)], "Gold", (0, 0, .24), 30, rot(0, 0, 78)); anchor(e, (0, -.035, .245), .20, "Silver"); e.tube([(-.02, .02, .39), (-.14, .06, .34), (-.20, .02, .10), (-.05, .0, .02), (.15, .03, .02), (.18, .05, .22), (.02, .02, .39)], .007, "Gold", 5)
+def CrowBody(e):
+    """Faces +X. Pivot at the feet, real size in metres."""
+    e.fuse(lambda q: [q.ball((0, 0, .17), (.115, .058, .062), "x"), q.ball((.09, 0, .215), (.055, .045, .055), "x"), q.ball((.13, 0, .25), (.042, .036, .038), "x")], "Black", .011, 2, (.002, .05)); e.tube([(.16, 0, .252), (.20, 0, .247), (.235, 0, .235)], [.016, .012, .001], "DarkSteel", 7); [e.ball((.150, s * .028, .262), (.006,) * 3, "GlowEmber", 6) for s in (-1, 1)]
+    [e.tube([(-.08, .012 * i, .165), (-.16, .020 * i, .145), (-.235, .028 * i, .125)], [.020, .018, .003], "Black", 5) for i in (-1, 0, 1)]
+    for s in (-1, 1): e.tube([(.01, s * .025, .12), (.0, s * .028, .06), (.012, s * .028, .005)], .006, "DarkSteel", 5); [e.tube([(.012, s * .028, .006), (.012 + .035 * C(b), s * .028 + .035 * S(b), .002)], [.005, .001], "DarkSteel", 4) for b in (-.6, 0, .6, PI)]
+def CrowWing(e):
+    """Right wing, spread towards -Y in Blender, pivot at the shoulder."""
+    e.tube([(.02, 0, 0), (.045, -.13, .01), (.02, -.24, .0)], [.022, .016, .008], "Black", 6)
+    for i in range(11): t = i / 10; o = np.array([.03 + .02 * S(t * 3), -.01 - .225 * t, 0]); d = np.array([-C(t * 1.25), -S(t * 1.25), 0]); L = .13 + .10 * t; w = np.array([-d[1], d[0], 0]) * .020; q = np.linspace(0, 1, 5); G = np.stack([[o + d * L * x + w * k * (1 - x ** 3) + [0, 0, -.006 * x - .002 * (i % 2)] for k in (-1, 0, 1)] for x in q]); cloth(e, G, "Black", 0)
 import types
 ALL = {n: f for n, f in list(globals().items()) if isinstance(f, types.FunctionType) and f.__module__ == "__main__" and n[0].isupper()}
-NOCOL = {"Vortex", "CableSpan", "AnchorCore", "WorldShard", "CableFall"}
+NOCOL = {"WindmillSails", "BeaconFire", "CrowBody", "CrowWing", "IronPiece", "Medallion", "Garden", "Vortex", "CableSpan", "AnchorCore", "WorldShard", "CableFall"}
 if __name__ == "__main__":
     from characters import COL
     import time; a = sys.argv[sys.argv.index("--") + 1:]; view = "--view" in a; names = [x for x in a if not x.startswith("--")] or list(ALL); clear(); obs = []; meta = {}
@@ -216,7 +369,7 @@ if __name__ == "__main__":
     if part: i, n = map(int, part.split("/")); names = names[i::n]
     COL.update(Brick=(.24, .21, .18, 0, .9), BrickDark=(.11, .10, .10, 0, .9), StoneDark=(.10, .095, .095, 0, .9), Slab=(.28, .25, .22, 0, .85), Wall=(.24, .22, .19, 0, .9), Roof=(.08, .085, .11, 0, .6), Plank=(.15, .10, .06, 0, .8), Rock=(.17, .16, .15, 0, .95), Plate=(.12, .12, .13, .9, .5), RustPlate=(.18, .10, .06, .4, .7), Cable=(.02, .02, .022, 0, .5), Meat=(.13, .035, .04, 0, .45), FX=(.4, .1, .8, 0, 1))
     for n in names:
-        t = time.time(); e = Env(sum(map(ord, n))); ALL[n](e); ob = e.build("SM_" + n, ao=0 if n in ("Vortex",) else .5 if len(np.concatenate(e.V)) < 60000 else 0); export_static(ob, f"{EXP}SM_{n}.fbx"); d = ob.dimensions; meta["SM_" + n] = dict(folder="/Game/Meshes/World", nanite=n != "Vortex", collision="none" if n in NOCOL else "complex"); print(f"@@ {n} tris {ob['tris']} {d.x:.1f}x{d.y:.1f}x{d.z:.1f} {time.time() - t:.0f}s", flush=True); obs.append(ob)
+        t = time.time(); e = Env(sum(map(ord, n))); ALL[n](e); ob = e.build("SM_" + n, ao=0 if n in ("Vortex",) else .5 if len(np.concatenate(e.V)) < 60000 else 0); export_static(ob, f"{EXP}SM_{n}.fbx"); d = ob.dimensions; meta["SM_" + n] = dict(folder="/Game/Meshes/World", nanite=n not in ("Vortex", "CrowBody", "CrowWing"), collision="none" if n in NOCOL else "complex"); print(f"@@ {n} tris {ob['tris']} {d.x:.1f}x{d.y:.1f}x{d.z:.1f} {time.time() - t:.0f}s", flush=True); obs.append(ob)
         if view:
             for o in obs[:-1]: o.hide_render = True
             for o in bpy.data.objects:

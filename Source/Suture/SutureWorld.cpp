@@ -106,12 +106,18 @@ void ASutureArena::ResetFight()
 	}
 }
 
+bool ASutureArena::IsSealed() const
+{
+	const ASutureGameState* GS = GetWorld()->GetGameState<ASutureGameState>();
+	return GS && !GS->HasSeal(Seal) && ((bNeedsSeals && !GS->AllSeals()) || !GS->VeilOf(BossId).IsNone());
+}
+
 void ASutureArena::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	const ASutureGameState* GS = GetWorld()->GetGameState<ASutureGameState>();
 	if (!GS) return;
-	const bool bSealed = bNeedsSeals && !GS->AllSeals();
+	const bool bSealed = IsSealed();
 	const bool bClosed = bActive || bSealed;
 
 	if (!bBlocksBuilt)
@@ -142,6 +148,7 @@ void ASutureArena::Tick(float Dt)
 			if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/FX/M_Barrier.M_Barrier"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 			{
 				WallMat = UMaterialInstanceDynamic::Create(M, this);
+				WallMat->SetScalarParameterValue("Base", GetActorLocation().Z);
 				Wall->SetMaterial(0, WallMat);
 			}
 		}
@@ -164,8 +171,8 @@ void ASutureArena::Tick(float Dt)
 		if (It->IsAlive() && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < Radius - 350.f && FMath::Abs(It->GetActorLocation().Z - GetActorLocation().Z) < 1200.f)
 		{
 			bActive = true;
-			Boss->ForceTarget(*It);
 			if (ASutureGameMode* GM = GetWorld()->GetAuthGameMode<ASutureGameMode>()) GM->BeginBoss(this, Boss);
+			Boss->ForceTarget(*It);
 			return;
 		}
 	}
@@ -215,6 +222,26 @@ void ASutureFlame::BeginPlay()
 	Light->MaxDistanceFadeRange = 1500.f;
 	Light->MarkRenderStateDirty();
 	SetActorTickEnabled(bFlicker && FApp::CanEverRender());
+	if (FireHigh <= 0.f || !FApp::CanEverRender()) return;
+	// The shader builds the flame around a fixed point, so that every tongue can turn towards the camera.
+	Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Meshes/World/SM_Flame.SM_Flame"), nullptr, LOAD_NoWarn | LOAD_Quiet));
+	Mesh->SetBoundsScale(5.f);
+	Mesh->SetCullDistance(9000.f);
+	const TCHAR* Names[] = {TEXT("/Game/FX/M_Flame.M_Flame"), TEXT("/Game/FX/M_Sparks.M_Sparks")};
+	const FVector Base = GetActorLocation() - FVector(0, 0, FireDrop);
+	const FLinearColor C = Light->GetLightColor();
+	for (int32 i = 0; i < 2; ++i)
+	{
+		UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, Names[i], nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Parent) continue;
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Parent, this);
+		M->SetVectorParameterValue("Place", FLinearColor(Base.X, Base.Y, Base.Z, 0.f));
+		M->SetVectorParameterValue("Color", C);
+		M->SetScalarParameterValue("Wide", FireWide);
+		M->SetScalarParameterValue("High", FireHigh);
+		M->SetScalarParameterValue("Seed", Seed);
+		Mesh->SetMaterial(i, M);
+	}
 }
 
 void ASutureFlame::Tick(float Dt)

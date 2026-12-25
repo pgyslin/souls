@@ -58,6 +58,8 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	void ResetFight();
 	bool IsActive() const { return bActive; }
+	/** Closed by the seals or by a step of the main story. */
+	bool IsSealed() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) FName BossId;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 Seal = 1;
@@ -108,6 +110,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Intensity = 30.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bFlicker = true;
+	/** Height and width of the visible flame, and how far under the light it starts, in cm. No flame without a height. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FireHigh = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FireWide = 60.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FireDrop = 35.f;
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite) TObjectPtr<UPointLightComponent> Light;
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite) TObjectPtr<UStaticMeshComponent> Mesh;
 

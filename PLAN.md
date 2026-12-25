@@ -36,3 +36,39 @@ Les parties sont jouées par des robots (`Source/Suture/SutureBot.cpp`), les men
 - Les robots poursuivent mal la Matriarche au corps à corps : les temps mesurés contre elle sont pessimistes.
 ## À faire plus tard
 - Autres régions, objets et équipements, invitations par Steam ou EOS.
+
+## Deuxième demande (branche `monde-vivant`)
+1. Fait : introduction animée, zone de tutoriel (13 étapes), habitants, quêtes secondaires, animaux, bâtiments.
+2. Fait : attaques propres à chaque classe, avec effets et sons.
+3. Fait : nouveaux modèles des ennemis et des boss.
+4. Fait : présentation de chaque boss à l'entrée de son arène.
+5. Fait : quête principale en 11 étapes, du Seuil à la mort d'Ouroth.
+
+`main` et la Release v0.1.0 ne changent pas tant que la branche n'est pas validée.
+
+### Tests de cette branche
+- Quête principale jouée en entier par script, avec un second joueur connecté : les 11 étapes s'enchaînent, les voiles se ferment et s'ouvrent, le second joueur voit la même progression. Les ennemis y sont tués par une commande de test, pas au combat.
+- Tutoriel joué en entier avec les vraies touches.
+- Anciennes sauvegardes (Vharn vaincu, puis partie finie) : la quête reprend au bon endroit.
+- Présentations des quatre boss filmées ; passage avec Espace vérifié.
+- Vharn battu par deux robots (Guerrier et Clerc).
+- Script de la quête : `python Tools/make_story_test.py`, puis `bash Tools/script.sh story Saved/tmp/story.txt 135 -SutureHost -SutureNew -SutureMap=ValCousu`.
+
+## Troisième demande (même branche)
+1. Fait : touches modifiables au clavier, à la souris et à la manette.
+2. Fait : réglages en cinq pages (affichage, son, jeu, interface, commandes).
+3. Fait : toute l'interface refaite (menus, jauges, dialogues, quêtes, boss, Ancre, pause, chargement, victoire).
+4. Fait : monde embelli (matières du terrain, eau, ciel, lumière, brume, végétation), avec quatre qualités d'image.
+
+### Tests
+- Toutes les pages vues en 1280 × 720 et 1024 × 768 ; navigation au clavier et avec des boutons de manette simulés.
+- Touches changées, échangées, remises à zéro et sauvegardées ; l'effet est vérifié en partie.
+- Tutoriel joué avec les vraies touches (13 étapes sur 13) ; quête principale jouée par script avec un second joueur.
+- Les quatre boss battus par des robots sur le nouveau terrain, deux parties à la fois, 60 à 87 images/s.
+- Une partie arrêtée après Vharn reprend avec son sceau, ses éclats et sa quête.
+- Version Windows : quête principale jouée par script à deux joueurs ; région entière parcourue par trois robots (Guerrier, Clerc, Pisteur, Normal, attributs 18) en 13 min 52, aucun mort, 87 images/s en moyenne en 720p, une image à 262 ms au pire. Seul le fond du suivi de quête a changé ensuite.
+- Son d'un combat de boss enregistré : pic à 0,63, aucune saturation.
+- Temps par image en 1080p, six points de vue, Ryzen 5 3600 et RX 9060 XT : Basse 4 à 5 ms, Moyenne 7 à 8 ms, Haute 8 à 10 ms, Épique 13 à 18 ms.
+
+### Non testé
+- Vraie manette (vibrations comprises), écran ultra-large, plusieurs PC.

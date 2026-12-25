@@ -1,0 +1,96 @@
+{
+ "SM_LeafTree1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "nohit": [
+   "Leaves"
+  ]
+ },
+ "SM_LeafTree2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "nohit": [
+   "Leaves"
+  ]
+ },
+ "SM_LeafTree3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "nohit": [
+   "Leaves"
+  ]
+ },
+ "SM_LeafTree4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "nohit": [
+   "Leaves"
+  ]
+ },
+ "SM_Reeds2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "nohit": []
+ },
+ "SM_LilyPads2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "nohit": []
+ },
+ "SM_Lake": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none",
+  "nohit": []
+ },
+ "SM_Motes": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none",
+  "nohit": []
+ },
+ "SM_Flame": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none",
+  "nohit": []
+ },
+ "SM_FlowerPatch1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_FlowerPatch2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_FlowerPatch3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_FlowerPatch4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_GlowBells2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "nohit": []
+ },
+ "SM_BloodLilies2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "nohit": []
+ }
+}

@@ -4,7 +4,9 @@ Material slots are matched by name with /Game/Materials/MI_<slot>."""
 import unreal, sys, os, glob, json
 R = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()); L = unreal.EditorAssetLibrary; T = unreal.AssetToolsHelpers.get_asset_tools()
 MANNY = "/Game/Characters/Mannequins/Meshes/SK_Mannequin"
-OWN = {"SK_Matriarche", "SK_Drone", "SK_Ouroth"}
+VARIANT = {"SK_Fileuse": "SK_Matriarche", "SK_Meneuse": "SK_Molosse"}  # Same bones and clips as another creature.
+OWN = {"SK_Matriarche", "SK_Drone", "SK_Ouroth", "SK_Molosse", "SK_Cerf"}
+unreal.load_module("StaticMeshEditor")  # A commandlet does not load it by itself.
 meta = {}
 for f in glob.glob(R + "ArtSource/Export/*.json"): meta.update(json.load(open(f)))
 want = sys.argv[1:]; tasks = []
@@ -19,7 +21,8 @@ for f in sorted(x for x in glob.glob(R + "ArtSource/Export/*.fbx") if not os.pat
     d.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
     d.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     if sk:
-        if n not in OWN: o.skeleton = unreal.load_asset(MANNY)
+        if n in VARIANT: o.skeleton = unreal.load_asset(f"{folder}/{VARIANT[n]}_Skeleton")
+        elif n not in OWN: o.skeleton = unreal.load_asset(MANNY)
         elif L.does_asset_exist(f"{folder}/{n}_Skeleton"): o.skeleton = unreal.load_asset(f"{folder}/{n}_Skeleton")
         d.set_editor_property("use_t0_as_ref_pose", False); d.set_editor_property("preserve_smoothing_groups", False)
     else:
@@ -47,7 +50,12 @@ for n, folder, sk, t in tasks:
             s = str(m.material_slot_name); mi = f"/Game/Materials/MI_{s}"
             if L.does_asset_exist(mi): a.set_material(i, unreal.load_asset(mi))
             else: missing.add(s)
-        k = meta.get(n, {}); body = a.get_editor_property("body_setup"); ns = a.get_editor_property("nanite_settings"); ns.enabled = k.get("nanite", True); a.set_editor_property("nanite_settings", ns)
+        k = meta.get(n, {}); body = a.get_editor_property("body_setup"); ns = a.get_editor_property("nanite_settings"); ns.enabled = k.get("nanite", True)
+        if k.get("collision") == "none" or k.get("nohit"): ns.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)  # Grass and leaves would thin out at a distance.
+        a.set_editor_property("nanite_settings", ns)
+        SE = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+        for i, m in enumerate(a.static_materials):
+            if str(m.material_slot_name) in k.get("nohit", ()): SE.enable_section_collision(a, False, 0, i)  # Nobody bumps into leaves.
         if k.get("collision") == "complex" and body: body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
         b = a.get_bounding_box(); s = b.max - b.min; unreal.log(f"@@ {n} {s.x:.0f}x{s.y:.0f}x{s.z:.0f} cm body={bool(body)} nanite={a.get_editor_property('nanite_settings').enabled}")
     L.save_loaded_asset(a, False)
@@ -55,7 +63,7 @@ for n, folder, sk, t in tasks:
 if missing: unreal.log(f"@@ missing materials: {sorted(missing)}")
 
 # Animations made in Blender for the creatures: A_<Set>_<Clip>.fbx
-SETS = {"Drone": "SK_Drone", "Spider": "SK_Matriarche", "Ouroth": "SK_Ouroth"}
+SETS = {"Drone": "SK_Drone", "Spider": "SK_Matriarche", "Ouroth": "SK_Ouroth", "Hound": "SK_Molosse", "Stag": "SK_Cerf"}
 tasks = []
 for f in sorted(glob.glob(R + "ArtSource/Export/A_*.fbx")):
     n = os.path.splitext(os.path.basename(f))[0]; sk = SETS[n.split("_")[1]]

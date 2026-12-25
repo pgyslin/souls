@@ -3,6 +3,8 @@
 #include "SutureCinematic.h"
 #include "SutureEnemy.h"
 #include "SutureFx.h"
+#include "SutureLife.h"
+#include "SutureStyle.h"
 #include "SuturePlayer.h"
 #include "SutureUI.h"
 #include "SutureWorld.h"
@@ -20,16 +22,16 @@
 #include "InputModifiers.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Kismet/GameplayStatics.h"
+#include "MoviePlayer.h"
 #include "Net/UnrealNetwork.h"
 #include "OnlineSessionSettings.h"
 #include "OnlineSubsystem.h"
 #include "OnlineSubsystemUtils.h"
 #include "Online/OnlineSessionNames.h"
 #include "Sound/SoundBase.h"
+#include "Engine/UserInterfaceSettings.h"
+#include "Rendering/SlateRenderer.h"
 #include "Widgets/SWeakWidget.h"
-#if PLATFORM_WINDOWS
-#include "Windows/WindowsHWrapper.h"
-#endif
 
 // --- Data ------------------------------------------------------------------
 
@@ -43,17 +45,21 @@ void USutureData::Initialize(FSubsystemCollectionBase& Collection)
 		return T;
 	};
 	Attacks = Load(TEXT("DT_Attacks"));
+	if (Attacks) for (const TPair<FName, uint8*>& Pair : Attacks->GetRowMap()) reinterpret_cast<FSutureAttackRow*>(Pair.Value)->Id = Pair.Key;
 	Locos = Load(TEXT("DT_Locos"));
 	Classes = Load(TEXT("DT_Classes"));
 	Enemies = Load(TEXT("DT_Enemies"));
 	Difficulties = Load(TEXT("DT_Difficulties"));
-	for (UDataTable* T : { Attacks.Get(), Locos.Get() })
+	Npcs = Load(TEXT("DT_Npcs"));
+	Quests = Load(TEXT("DT_Quests"));
+	for (UDataTable* T : { Attacks.Get(), Locos.Get(), Enemies.Get() })
 	{
 		if (!T) continue;
 		// Rows only hold soft pointers. Loading them all here avoids hitches in a fight.
 		for (const TPair<FName, uint8*>& Row : T->GetRowMap())
 			for (TFieldIterator<FSoftObjectProperty> It(T->GetRowStruct()); It; ++It)
-				if (UObject* O = It->GetPropertyValue_InContainer(Row.Value).LoadSynchronous()) Keep.AddUnique(O);
+				if (T == Enemies && It->GetFName() != "Intro") continue;
+				else if (UObject* O = It->GetPropertyValue_InContainer(Row.Value).LoadSynchronous()) Keep.AddUnique(O);
 	}
 }
 
@@ -71,6 +77,9 @@ const FSutureLocoRow* USutureData::Loco(FName Id) const { return SutureRow<FSutu
 const FSutureClassRow* USutureData::Class(FName Id) const { return SutureRow<FSutureClassRow>(Classes, Id); }
 const FSutureEnemyRow* USutureData::Enemy(FName Id) const { return SutureRow<FSutureEnemyRow>(Enemies, Id); }
 const FSutureDifficultyRow* USutureData::Difficulty(FName Id) const { return SutureRow<FSutureDifficultyRow>(Difficulties, Id); }
+const FSutureNpcRow* USutureData::Npc(FName Id) const { return SutureRow<FSutureNpcRow>(Npcs, Id); }
+const FSutureQuestRow* USutureData::Quest(FName Id) const { return SutureRow<FSutureQuestRow>(Quests, Id); }
+TArray<FName> USutureData::QuestIds() const { return Quests ? Quests->GetRowNames() : TArray<FName>(); }
 TArray<FName> USutureData::ClassIds() const { return Classes ? Classes->GetRowNames() : TArray<FName>(); }
 
 // --- Game instance ---------------------------------------------------------
@@ -91,11 +100,36 @@ void USutureGameInstance::Init()
 	FString Class, Preset;
 	if (FParse::Value(FCommandLine::Get(), TEXT("SutureClass="), Class)) Save->LastClass = FName(*Class);
 	if (FParse::Value(FCommandLine::Get(), TEXT("SutureDiff="), Preset)) SetPreset(FName(*Preset));
+	int32 Quality = 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("SutureQuality="), Quality)) SetGrade(Quality);
 	GetEngine()->OnNetworkFailure().AddUObject(this, &USutureGameInstance::OnNetworkFailure);
 	GetEngine()->OnTravelFailure().AddUObject(this, &USutureGameInstance::OnTravelFailure);
+	if (FApp::CanEverRender() && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().RegisterInputPreProcessor(FSutureInput::Get());
+		FCoreUObjectDelegates::PreLoadMap.AddUObject(this, &USutureGameInstance::OnPreLoadMap);
+	}
 }
 
-void USutureGameInstance::Shutdown() { Store(); Super::Shutdown(); }
+void USutureGameInstance::Shutdown()
+{
+	Store();
+	FCoreUObjectDelegates::PreLoadMap.RemoveAll(this);
+	if (FSlateApplication::IsInitialized()) FSlateApplication::Get().UnregisterInputPreProcessor(FSutureInput::Get());
+	SutureUI::Forget();
+	Super::Shutdown();
+}
+
+void USutureGameInstance::OnPreLoadMap(const FString&)
+{
+	if (!IsMoviePlayerEnabled() || !Save) return;
+	FLoadingScreenAttributes Look;
+	Look.bAutoCompleteWhenLoadingCompletes = true;
+	Look.bMoviesAreSkippable = false;
+	Look.MinimumLoadingScreenDisplayTime = bBot ? -1.f : 1.2f;
+	Look.WidgetLoadingScreen = MakeSutureLoading(Save);
+	GetMoviePlayer()->SetupLoadingScreen(Look);
+}
 
 void USutureGameInstance::Store() { if (Save) UGameplayStatics::SaveGameToSlot(Save, SaveSlot, 0); }
 
@@ -123,12 +157,72 @@ void USutureGameInstance::SetPreset(FName Id)
 
 void USutureGameInstance::ApplySettings()
 {
-	if (UGameUserSettings* S = GEngine ? GEngine->GetGameUserSettings() : nullptr; S && FApp::CanEverRender())
+	ApplyPicture();
+	ApplyLook();
+	ApplySound();
+}
+
+int32 USutureGameInstance::Level(int32 Group) const { return Save->Options.Levels.IsValidIndex(Group) ? Save->Options.Levels[Group] : Save->Quality; }
+
+int32 USutureGameInstance::Grade() const
+{
+	for (int32 i = 1; i < 9; ++i) if (Level(i) != Level(0)) return 4;
+	return Level(0);
+}
+
+void USutureGameInstance::SetGrade(int32 Grade)
+{
+	static const float Scales[4] = { 0.6f, 0.75f, 0.85f, 1.f };
+	Save->Quality = FMath::Clamp(Grade, 0, 3);
+	Save->Options.Levels.Reset();
+	Save->Options.RenderScale = Scales[Save->Quality];
+	ApplyPicture();
+}
+
+void USutureGameInstance::ApplyPicture()
+{
+	UGameUserSettings* S = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (!S || !FApp::CanEverRender()) return;
+	const FSutureOptions& O = Save->Options;
+	S->SetOverallScalabilityLevel(Save->Quality);
+	S->SetViewDistanceQuality(Level(0));
+	S->SetAntiAliasingQuality(Level(1));
+	S->SetShadowQuality(Level(2));
+	S->SetGlobalIlluminationQuality(Level(3));
+	S->SetReflectionQuality(Level(4));
+	S->SetTextureQuality(Level(5));
+	S->SetVisualEffectQuality(Level(6));
+	S->SetFoliageQuality(Level(7));
+	S->SetPostProcessingQuality(Level(8));
+	S->SetShadingQuality(Level(8));
+	S->SetResolutionScaleValueEx(FMath::Clamp(O.RenderScale, 0.5f, 1.f) * 100.f);
+	S->SetVSyncEnabled(O.bVSync);
+	S->SetFrameRateLimit(float(O.FpsLimit));
+	S->ApplyNonResolutionSettings();
+}
+
+void USutureGameInstance::ApplyLook()
+{
+	if (!GEngine || !FApp::CanEverRender()) return;
+	const FSutureOptions& O = Save->Options;
+	GEngine->DisplayGamma = 2.2f * FMath::Clamp(O.Brightness, 0.5f, 2.f);
+	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Tonemapper.Sharpen"))) V->Set(O.Sharpness, ECVF_SetByGameOverride);
+	GetMutableDefault<UUserInterfaceSettings>()->ApplicationScale = 1.4f * FMath::Clamp(O.UiScale, 0.5f, 1.5f);
+	if (FSlateApplication::IsInitialized())
 	{
-		S->SetOverallScalabilityLevel(Save->Quality);
-		S->ApplyNonResolutionSettings();
+		static const EColorVisionDeficiency Kinds[4] = { EColorVisionDeficiency::NormalVision, EColorVisionDeficiency::Deuteranope, EColorVisionDeficiency::Protanope, EColorVisionDeficiency::Tritanope };
+		const int32 Kind = FMath::Clamp(O.ColorVision, 0, 3);
+		FSlateApplication::Get().GetRenderer()->SetColorVisionDeficiencyType(Kinds[Kind], Kind ? FMath::RoundToInt32(O.ColorVisionPower * 10.f) : 0, Kind > 0, false);
 	}
-	if (FAudioDeviceHandle Device = GetWorld() ? GetWorld()->GetAudioDevice() : FAudioDeviceHandle()) 
+	USutureFxLib::Glare = O.bCalmFlashes ? 0.35f : 1.f;
+}
+
+void USutureGameInstance::ApplySound()
+{
+	const FSutureOptions& O = Save->Options;
+	USutureFxLib::Loudness = O.Effects;
+	FApp::SetUnfocusedVolumeMultiplier(O.bPlayInBackground ? 1.f : 0.f);
+	if (FAudioDeviceHandle Device = GetWorld() ? GetWorld()->GetAudioDevice() : FAudioDeviceHandle())
 	{
 		float Volume = Save->MasterVolume;
 		FParse::Value(FCommandLine::Get(), TEXT("SutureVolume="), Volume);
@@ -139,7 +233,15 @@ void USutureGameInstance::ApplySettings()
 void USutureGameInstance::Host(bool bNewWorld)
 {
 	LastError.Reset();
-	if (bNewWorld) { Save->Seals = 0; Save->Anchor = "Lande"; Save->LitAnchors.Reset(); }
+	if (bNewWorld)
+	{
+		Save->Seals = 0;
+		Save->Met = 0;
+		// A first game starts in the training camp. Test bots go straight to the route.
+		Save->Anchor = Save->bTutorialDone || bBot ? FName("Lande") : FName("Seuil");
+		Save->LitAnchors.Reset();
+		Save->Quests.Reset();
+	}
 	Store();
 	FString Map = TEXT("ValCousu");
 	FParse::Value(FCommandLine::Get(), TEXT("SutureMap="), Map);
@@ -240,6 +342,58 @@ void ASutureGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ASutureGameState, bVictory);
 	DOREPLIFETIME(ASutureGameState, ActiveBoss);
 	DOREPLIFETIME(ASutureGameState, LastAnchor);
+	DOREPLIFETIME(ASutureGameState, Quests);
+}
+
+bool ASutureGameState::CanStart(const FSutureQuestRow& Row) const { return Row.After.IsNone() || QuestStage(Row.After) == ESutureQuestStage::Done; }
+
+FName ASutureGameState::QuestOf(FName Npc) const
+{
+	const USutureData* Data = USutureData::Get(this);
+	FName Offer, Under;
+	for (const FName Id : Data->QuestIds())
+	{
+		const FSutureQuestRow* Row = Data->Quest(Id);
+		if (!Row) continue;
+		const ESutureQuestStage Stage = QuestStage(Id);
+		if (Row->End() == Npc)
+		{
+			if (Stage == ESutureQuestStage::Ready) return Id;
+			// Whoever reaches the right person without having met the giver does not have to walk back.
+			if (Stage == ESutureQuestStage::None && Row->Type == ESutureQuestType::Talk && CanStart(*Row)) return Id;
+		}
+		if (Row->Giver != Npc) continue;
+		if (Stage == ESutureQuestStage::Active && Under.IsNone()) Under = Id;
+		if (Stage == ESutureQuestStage::None && Offer.IsNone() && CanStart(*Row)) Offer = Id;
+	}
+	return Offer.IsNone() ? Under : Offer;
+}
+
+FName ASutureGameState::NextMain() const
+{
+	const USutureData* Data = USutureData::Get(this);
+	FName Next;
+	for (const FName Id : Data->QuestIds())
+	{
+		const FSutureQuestRow* Row = Data->Quest(Id);
+		if (!Row || !Row->bMain) continue;
+		const ESutureQuestStage Stage = QuestStage(Id);
+		if (Stage == ESutureQuestStage::Active || Stage == ESutureQuestStage::Ready) return NAME_None;
+		if (Stage == ESutureQuestStage::None && Next.IsNone() && CanStart(*Row)) Next = Id;
+	}
+	return Next;
+}
+
+FName ASutureGameState::VeilOf(FName Boss) const
+{
+	const USutureData* Data = USutureData::Get(this);
+	if (USutureGameInstance::Get(this)->bBot) return NAME_None;
+	for (const FName Id : Data->QuestIds())
+	{
+		const FSutureQuestRow* Row = Data->Quest(Id);
+		if (Row && Row->Opens == Boss && QuestStage(Id) != ESutureQuestStage::Done) return Id;
+	}
+	return NAME_None;
 }
 
 // --- Game mode -------------------------------------------------------------
@@ -276,6 +430,8 @@ void ASutureGameMode::StartPlay()
 	const USutureSave* Save = USutureGameInstance::Get(this)->Save;
 	GS->Difficulty = Save->Difficulty;
 	GS->Seals = Save->Seals;
+	GS->Quests = Save->Quests;
+	SettleQuests();
 	ASutureAnchor* First = nullptr;
 	for (TActorIterator<ASutureAnchor> It(GetWorld()); It; ++It)
 	{
@@ -407,7 +563,14 @@ void ASutureGameMode::OnEnemyKilled(ASutureEnemy* Enemy)
 		PS->Profile.Shards += Row->Shards;
 		if (Row->bBoss) PC->ClientProgress(PS->Profile);
 	}
-	if (!Row->bBoss) return;
+	// Closing a quest can start another one, so the list is not walked directly.
+	TArray<FName> Hit;
+	for (const FSutureQuestState& Q : GS->Quests)
+	{
+		const FSutureQuestRow* Quest = USutureData::Get(this)->Quest(Q.Id);
+		if (Q.Stage == ESutureQuestStage::Active && Quest && (Quest->Type == ESutureQuestType::Kill || Quest->Type == ESutureQuestType::Collect) && Quest->Target == Enemy->EnemyId) Hit.Add(Q.Id);
+	}
+	if (!Row->bBoss) { for (const FName Id : Hit) AdvanceQuest(Id); return; }
 	UE_LOG(LogSuture, Display, TEXT("[BOSS] %s defeated by a party of %d"), *Enemy->EnemyId.ToString(), GS->PartySize);
 	GS->ActiveBoss = nullptr;
 	for (TActorIterator<ASutureEnemy> It(GetWorld()); It; ++It) if (It->GetOwner() == Enemy && It->IsAlive()) It->Die(nullptr);
@@ -424,6 +587,8 @@ void ASutureGameMode::OnEnemyKilled(ASutureEnemy* Enemy)
 	{
 		Announce(TEXT("SCEAU BRISÉ"), Row->DisplayName, FLinearColor(1.f, 0.72f, 0.3f));
 	}
+	for (const FName Id : Hit) AdvanceQuest(Id);
+	SettleQuests();
 }
 
 void ASutureGameMode::BeginBoss(ASutureArena* Arena, ASutureEnemy* Boss)
@@ -444,7 +609,34 @@ void ASutureGameMode::BeginBoss(ASutureArena* Arena, ASutureEnemy* Boss)
 		if (!It->IsAlive() || FVector::Dist2D(It->GetActorLocation(), Arena->GetActorLocation()) < Arena->Radius - 200.f) continue;
 		It->TeleportTo(SpawnNear(First, Index++).GetLocation(), First->GetActorRotation(), false, true);
 	}
-	if (const FSutureEnemyRow* Row = Boss->GetRow()) Announce(Row->DisplayName, Row->Title, Row->Color);
+	const FSutureEnemyRow* Row = Boss->GetRow();
+	if (!Row) return;
+	USutureGameInstance* GI = USutureGameInstance::Get(this);
+	const bool bFirst = (GI->Save->Met & (1 << Row->Seal)) == 0;
+	Boss->EntrancePace = bFirst ? 0.85f : 1.4f;
+	Skipped.Reset();
+	if (!bFirst) { Announce(Row->DisplayName, Row->Title, Row->Color); return; }
+	GI->Save->Met |= 1 << Row->Seal;
+	GI->Store();
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		ASuturePlayerController* PC = Cast<ASuturePlayerController>(It->Get());
+		if (const ASuturePlayerState* PS = PC ? PC->GetPlayerState<ASuturePlayerState>() : nullptr; PS && PS->bReady) PC->ClientPresent(Boss);
+	}
+}
+
+void ASutureGameMode::SkipScene(ASuturePlayerController* PC)
+{
+	ASutureEnemy* Boss = GetGameState<ASutureGameState>()->ActiveBoss;
+	if (!Boss || Boss->GetLocalAction().Type != ESutureActionType::Taunt || Boss->EntrancePace > 1.f) return;
+	Skipped.Add(PC);
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		ASuturePlayerController* Any = Cast<ASuturePlayerController>(It->Get());
+		const ASuturePlayerState* PS = Any ? Any->GetPlayerState<ASuturePlayerState>() : nullptr;
+		if (PS && PS->bReady && !Skipped.Contains(Any)) return;
+	}
+	Boss->ClearAction();
 }
 
 void ASutureGameMode::ResetWorld()
@@ -488,6 +680,132 @@ void ASutureGameMode::TravelTo(ASutureAnchor* Anchor)
 		It->ClearAction();
 		It->TeleportTo(T.GetLocation(), T.Rotator(), false, true);
 	}
+}
+
+void ASutureGameMode::StoreQuests()
+{
+	USutureGameInstance* GI = USutureGameInstance::Get(this);
+	GI->Save->Quests = GetGameState<ASutureGameState>()->Quests;
+	GI->Store();
+}
+
+void ASutureGameMode::AdvanceQuest(FName Id, int32 Index)
+{
+	const FSutureQuestRow* Row = USutureData::Get(this)->Quest(Id);
+	FSutureQuestState* Q = GetGameState<ASutureGameState>()->Quests.FindByPredicate([Id](const FSutureQuestState& Any) { return Any.Id == Id; });
+	if (!Row || !Q || Q->Stage != ESutureQuestStage::Active) return;
+	if (Index >= 0) Q->Found |= 1 << Index;
+	Q->Count = FMath::Min(Q->Count + 1, Row->Count);
+	UE_LOG(LogSuture, Display, TEXT("[QUEST] %s %d/%d"), *Id.ToString(), Q->Count, Row->Count);
+	if (Q->Count >= Row->Count)
+	{
+		if (Row->End().IsNone()) { FinishQuest(Id); return; }
+		Q->Stage = ESutureQuestStage::Ready;
+		const FSutureNpcRow* Who = USutureData::Get(this)->Npc(Row->End());
+		Announce(Row->DisplayName, FString::Printf(TEXT("Allez voir : %s"), Who ? *Who->DisplayName : TEXT("?")), FLinearColor(1.f, 0.8f, 0.45f));
+	}
+	StoreQuests();
+}
+
+void ASutureGameMode::StartQuest(FName Id)
+{
+	ASutureGameState* GS = GetGameState<ASutureGameState>();
+	const FSutureQuestRow* Row = USutureData::Get(this)->Quest(Id);
+	if (!Row || GS->QuestStage(Id) != ESutureQuestStage::None) return;
+	FSutureQuestState Q;
+	Q.Id = Id;
+	Q.Stage = Row->Type == ESutureQuestType::Talk ? ESutureQuestStage::Ready : ESutureQuestStage::Active;
+	GS->Quests.Add(Q);
+	Announce(Row->DisplayName, Row->Objective, FLinearColor(0.9f, 0.85f, 0.7f));
+	UE_LOG(LogSuture, Display, TEXT("[QUEST] %s starts"), *Id.ToString());
+	StoreQuests();
+}
+
+void ASutureGameMode::FinishQuest(FName Id)
+{
+	const USutureData* Data = USutureData::Get(this);
+	const FSutureQuestRow* Row = Data->Quest(Id);
+	if (!Row) return;
+	for (FSutureQuestState& Q : GetGameState<ASutureGameState>()->Quests) if (Q.Id == Id) Q.Stage = ESutureQuestStage::Done;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		ASuturePlayerController* Any = Cast<ASuturePlayerController>(It->Get());
+		ASuturePlayerState* PS = Any ? Any->GetPlayerState<ASuturePlayerState>() : nullptr;
+		if (!PS || !PS->bReady) continue;
+		PS->Profile.Shards += Row->Shards;
+		PS->Profile.Relics |= Row->Relic & SutureRelic::All;
+		Any->ClientProgress(PS->Profile);
+		if (ASuturePlayer* Body = Any->Body(); Body && Body->IsAlive()) Body->ApplyProfile(false);
+	}
+	if (Row->Shards > 0) Announce(TEXT("QUÊTE ACCOMPLIE"), FString::Printf(TEXT("%s     +%d Éclats%s%s"), *Row->DisplayName, Row->Shards, Row->RelicText.IsEmpty() ? TEXT("") : TEXT("     "), *Row->RelicText), FLinearColor(1.f, 0.8f, 0.4f));
+	UE_LOG(LogSuture, Display, TEXT("[QUEST] %s done"), *Id.ToString());
+	// Steps without a giver follow on their own.
+	for (const FName Next : Data->QuestIds()) if (const FSutureQuestRow* N = Data->Quest(Next); N && N->Giver.IsNone() && N->After == Id) StartQuest(Next);
+	StoreQuests();
+}
+
+void ASutureGameMode::SettleQuests()
+{
+	const USutureData* Data = USutureData::Get(this);
+	ASutureGameState* GS = GetGameState<ASutureGameState>();
+	auto Close = [GS](FName Id)
+	{
+		FSutureQuestState* Q = GS->Quests.FindByPredicate([Id](const FSutureQuestState& Any) { return Any.Id == Id; });
+		if (!Q) { Q = &GS->Quests.AddDefaulted_GetRef(); Q->Id = Id; }
+		Q->Stage = ESutureQuestStage::Done;
+	};
+	for (const FName Id : Data->QuestIds())
+	{
+		const FSutureQuestRow* Row = Data->Quest(Id);
+		const FSutureEnemyRow* Boss = Row && Row->bMain && Row->Type == ESutureQuestType::Kill ? Data->Enemy(Row->Target) : nullptr;
+		if (!Boss || Boss->Seal <= 0 || !GS->HasSeal(Boss->Seal)) continue;
+		if (GS->QuestStage(Id) != ESutureQuestStage::Ready) Close(Id);
+		for (const FSutureQuestRow* Step = Data->Quest(Row->After); Step; Step = Data->Quest(Step->After))
+		{
+			const FName Before = Row->After;
+			Close(Before);
+			Row = Step;
+		}
+	}
+	for (const FName Id : Data->QuestIds()) if (const FSutureQuestRow* Row = Data->Quest(Id); Row && Row->Giver.IsNone() && GS->CanStart(*Row)) StartQuest(Id);
+}
+
+void ASutureGameMode::TalkTo(ASutureNpc* Npc, ASuturePlayerController* PC)
+{
+	const USutureData* Data = USutureData::Get(this);
+	const FSutureNpcRow* Who = Npc ? Data->Npc(Npc->NpcId) : nullptr;
+	const ASuturePlayer* P = PC->Body();
+	if (!Who || !P || !P->IsAlive() || FVector::Dist(P->GetActorLocation(), Npc->GetActorLocation()) > 500.f) return;
+	ASutureGameState* GS = GetGameState<ASutureGameState>();
+	const FName Id = GS->QuestOf(Npc->NpcId);
+	const FSutureQuestRow* Row = Data->Quest(Id);
+	if (!Row) { PC->ClientTalk(Npc, Who->Lines); return; }
+	const ESutureQuestStage Stage = GS->QuestStage(Id);
+	if (Stage == ESutureQuestStage::Active) { PC->ClientTalk(Npc, Row->During); return; }
+	if (Stage == ESutureQuestStage::None && !(Row->Type == ESutureQuestType::Talk && Row->End() == Npc->NpcId))
+	{
+		PC->ClientTalk(Npc, Row->Offer);
+		StartQuest(Id);
+		return;
+	}
+	if (Stage == ESutureQuestStage::None) GS->Quests.AddDefaulted_GetRef().Id = Id;
+	TArray<FString> Lines = Row->Done;
+	FinishQuest(Id);
+	// The main story goes on in the same conversation.
+	const FName Next = GS->QuestOf(Npc->NpcId);
+	if (const FSutureQuestRow* N = Data->Quest(Next); N && N->bMain && N->Giver == Npc->NpcId && N->After == Id && GS->QuestStage(Next) == ESutureQuestStage::None)
+	{
+		Lines.Append(N->Offer);
+		StartQuest(Next);
+	}
+	PC->ClientTalk(Npc, Lines);
+}
+
+void ASutureGameMode::Take(ASutureFind* Find, ASuturePlayerController* PC)
+{
+	const ASuturePlayer* P = PC->Body();
+	if (!Find || !P || !P->IsAlive() || !Find->CanTake() || FVector::Dist(P->GetActorLocation(), Find->GetActorLocation()) > 500.f) return;
+	AdvanceQuest(Find->QuestId, Find->Index);
 }
 
 void ASutureGameMode::Wipe()
@@ -568,6 +886,8 @@ void ASuturePlayerController::BeginPlay()
 		}
 		CloseScreen();
 		if (GI->bBot) { USutureBot* Bot = NewObject<USutureBot>(this); Bot->RegisterComponent(); }
+		Tutorial = NewObject<USutureTutorial>(this);
+		Tutorial->RegisterComponent();
 		return;
 	}
 	OpenScreen(ESutureScreen::Main);
@@ -593,18 +913,6 @@ void ASuturePlayerController::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
-#if PLATFORM_WINDOWS
-/** Key found at a physical position, so that WASD positions work on AZERTY keyboards too. */
-static FKey KeyAt(uint32 ScanCode, FKey Fallback)
-{
-	const uint32 Vk = ::MapVirtualKeyW(ScanCode, 1 /*MAPVK_VSC_TO_VK*/);
-	const FKey Key = Vk >= 'A' && Vk <= 'Z' ? FKey(FName(*FString::Chr(TCHAR(Vk)))) : FKey();
-	return Key.IsValid() ? Key : Fallback;
-}
-#else
-static FKey KeyAt(uint32, FKey Fallback) { return Fallback; }
-#endif
-
 void ASuturePlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
@@ -618,71 +926,107 @@ void ASuturePlayerController::SetupInputComponent()
 		Actions.Add(Name, A);
 		return A;
 	};
-	auto Axis = [this](UInputAction* A, FKey Key, bool bY, bool bNegative)
-	{
-		FEnhancedActionKeyMapping& M = Context->MapKey(A, Key);
-		if (bY) M.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(this));
-		if (bNegative) M.Modifiers.Add(NewObject<UInputModifierNegate>(this));
-	};
-	UInputAction* MoveA = Make("Move", EInputActionValueType::Axis2D);
-	Axis(MoveA, KeyAt(0x11, EKeys::W), true, false);
-	Axis(MoveA, KeyAt(0x1F, EKeys::S), true, true);
-	Axis(MoveA, KeyAt(0x1E, EKeys::A), false, true);
-	Axis(MoveA, KeyAt(0x20, EKeys::D), false, false);
-	{
-		FEnhancedActionKeyMapping& M = Context->MapKey(MoveA, EKeys::Gamepad_Left2D);
-		M.Modifiers.Add(NewObject<UInputModifierDeadZone>(this));
-	}
-	UInputAction* LookA = Make("Look", EInputActionValueType::Axis2D);
-	Context->MapKey(LookA, EKeys::Mouse2D);
-	UInputAction* LookPad = Make("LookPad", EInputActionValueType::Axis2D);
-	Context->MapKey(LookPad, EKeys::Gamepad_Right2D).Modifiers.Add(NewObject<UInputModifierDeadZone>(this));
-	In->BindAction(MoveA, ETriggerEvent::Triggered, this, &ASuturePlayerController::OnMove);
-	In->BindAction(LookA, ETriggerEvent::Triggered, this, &ASuturePlayerController::OnLook);
-	In->BindAction(LookPad, ETriggerEvent::Triggered, this, &ASuturePlayerController::OnLookPad);
+	In->BindAction(Make("Move", EInputActionValueType::Axis2D), ETriggerEvent::Triggered, this, &ASuturePlayerController::OnMove);
+	In->BindAction(Make("Look", EInputActionValueType::Axis2D), ETriggerEvent::Triggered, this, &ASuturePlayerController::OnLook);
+	In->BindAction(Make("LookPad", EInputActionValueType::Axis2D), ETriggerEvent::Triggered, this, &ASuturePlayerController::OnLookPad);
 
-	auto Button = [&](FName Name, std::initializer_list<FKey> Keys, TFunction<void(ASuturePlayer*)> Fn)
+	auto Button = [&](FName Name, TFunction<void(ASuturePlayer*)> Fn)
 	{
 		UInputAction* A = Make(Name, EInputActionValueType::Boolean);
-		for (const FKey& K : Keys) Context->MapKey(A, K);
-		In->BindActionValueLambda(A, ETriggerEvent::Started, [this, Fn](const FInputActionValue&) { if (ASuturePlayer* P = Body(); P && Screen == ESutureScreen::None) Fn(P); });
+		In->BindActionValueLambda(A, ETriggerEvent::Started, [this, Fn, Name](const FInputActionValue&)
+		{
+			if (Scene.IsValid()) { if (Name == "Dodge" || Name == "DodgeSprint" || Name == "Interact") SkipScene(); return; }
+			if (ASuturePlayer* P = Body(); P && Screen == ESutureScreen::None) Fn(P);
+		});
 		return A;
 	};
-	Button("Light", { EKeys::LeftMouseButton, EKeys::Gamepad_RightShoulder }, [](ASuturePlayer* P) { P->Request(ESutureInput::Light); });
-	Button("Heavy", { KeyAt(0x13, EKeys::R), EKeys::Gamepad_RightTrigger }, [](ASuturePlayer* P) { P->Request(ESutureInput::Heavy); });
-	Button("SkillA", { KeyAt(0x10, EKeys::Q), EKeys::Gamepad_LeftTrigger }, [](ASuturePlayer* P) { P->Request(ESutureInput::SkillA); });
-	Button("SkillB", { KeyAt(0x2E, EKeys::C), EKeys::Gamepad_FaceButton_Top }, [](ASuturePlayer* P) { P->Request(ESutureInput::SkillB); });
-	Button("Heal", { KeyAt(0x21, EKeys::F), EKeys::Gamepad_FaceButton_Left }, [](ASuturePlayer* P) { P->Request(ESutureInput::Heal); });
-	Button("Lock", { EKeys::MiddleMouseButton, EKeys::Tab, EKeys::Gamepad_RightThumbstick }, [](ASuturePlayer* P) { P->ToggleLock(); });
-	Button("Interact", { KeyAt(0x12, EKeys::E), EKeys::Gamepad_FaceButton_Bottom }, [](ASuturePlayer* P) { P->Interact(); });
-	UInputAction* GuardA = Button("Guard", { EKeys::RightMouseButton, EKeys::Gamepad_LeftShoulder }, [](ASuturePlayer* P) { P->SetGuard(true); });
-	In->BindActionValueLambda(GuardA, ETriggerEvent::Completed, [this](const FInputActionValue&) { if (ASuturePlayer* P = Body()) P->SetGuard(false); });
-	Button("Dodge", { EKeys::SpaceBar }, [](ASuturePlayer* P) { P->Request(ESutureInput::Dodge); });
-	// Gamepad: tap to dodge, hold to sprint, as in the genre.
-	UInputAction* PadDodge = Button("PadDodge", { EKeys::Gamepad_FaceButton_Right }, [this](ASuturePlayer*) { DodgeHeld = GetWorld()->GetTimeSeconds(); });
-	In->BindAction(PadDodge, ETriggerEvent::Completed, this, &ASuturePlayerController::OnDodgeUp);
+	Button("Light", [](ASuturePlayer* P) { P->Request(ESutureInput::Light); });
+	Button("Heavy", [](ASuturePlayer* P) { P->Request(ESutureInput::Heavy); });
+	Button("SkillA", [](ASuturePlayer* P) { P->Request(ESutureInput::SkillA); });
+	Button("SkillB", [](ASuturePlayer* P) { P->Request(ESutureInput::SkillB); });
+	Button("Heal", [](ASuturePlayer* P) { P->Request(ESutureInput::Heal); });
+	Button("Lock", [](ASuturePlayer* P) { P->ToggleLock(); });
+	Button("LockPrev", [](ASuturePlayer* P) { if (P->GetLockTarget()) P->SwitchLock(-1.f); });
+	Button("LockNext", [](ASuturePlayer* P) { if (P->GetLockTarget()) P->SwitchLock(1.f); });
+	Button("Interact", [](ASuturePlayer* P) { P->Interact(); });
+	Button("Journal", [this](ASuturePlayer*) { bJournal = !bJournal; SutureUI::PlayUi(this, bJournal ? TEXT("Tab") : TEXT("Back")); });
+	auto Options = [this]() -> const FSutureOptions& { return USutureGameInstance::Get(this)->Save->Options; };
+	UInputAction* GuardA = Button("Guard", [Options](ASuturePlayer* P) { P->SetGuard(!Options().bToggleGuard || !P->WantsGuard()); });
+	In->BindActionValueLambda(GuardA, ETriggerEvent::Completed, [this, Options](const FInputActionValue&) { if (ASuturePlayer* P = Body(); P && !Options().bToggleGuard) P->SetGuard(false); });
+	Button("Dodge", [](ASuturePlayer* P) { P->Request(ESutureInput::Dodge); });
+	// Dodge and sprint on the same key: tap to dodge, hold to sprint, as in the genre.
+	UInputAction* Both = Button("DodgeSprint", [this](ASuturePlayer*) { DodgeHeld = GetWorld()->GetTimeSeconds(); });
+	In->BindAction(Both, ETriggerEvent::Completed, this, &ASuturePlayerController::OnDodgeUp);
 	UInputAction* SprintA = Make("Sprint", EInputActionValueType::Boolean);
-	Context->MapKey(SprintA, EKeys::LeftShift);
 	In->BindAction(SprintA, ETriggerEvent::Started, this, &ASuturePlayerController::OnSprint);
 	In->BindAction(SprintA, ETriggerEvent::Completed, this, &ASuturePlayerController::OnSprint);
-	UInputAction* PauseA = Make("Pause", EInputActionValueType::Boolean);
-	Context->MapKey(PauseA, EKeys::Escape);
-	Context->MapKey(PauseA, EKeys::Gamepad_Special_Right);
-	In->BindActionValueLambda(PauseA, ETriggerEvent::Started, [this](const FInputActionValue&)
+	In->BindActionValueLambda(Make("Pause", EInputActionValueType::Boolean), ETriggerEvent::Started, [this](const FInputActionValue&)
 	{
 		if (GetWorld()->GetMapName().EndsWith(TEXT("Menu"))) return;
 		if (Screen == ESutureScreen::None) OpenScreen(ESutureScreen::Pause); else CloseScreen();
 	});
-
-	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer())) Sub->AddMappingContext(Context, 0);
+	MapKeys();
 }
 
-void ASuturePlayerController::OnMove(const FInputActionValue& V) { if (Screen == ESutureScreen::None) if (ASuturePlayer* P = Body()) P->Move(V.Get<FVector2D>()); }
+void ASuturePlayerController::MapAxis(UInputAction* Action, const FKey& Key, bool bY, bool bNegative)
+{
+	if (!Key.IsValid()) return;
+	FEnhancedActionKeyMapping& M = Context->MapKey(Action, Key);
+	if (bY) M.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(this));
+	if (bNegative) M.Modifiers.Add(NewObject<UInputModifierNegate>(this));
+}
+
+void ASuturePlayerController::MapKeys()
+{
+	UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
+	if (!Context || !Sub) return;
+	const USutureSave* Save = USutureGameInstance::Get(this)->Save;
+	Sub->RemoveMappingContext(Context);
+	Context->UnmapAll();
+	UInputAction* MoveA = Actions["Move"];
+	struct FWay { FName Id; bool bY; bool bNegative; };
+	for (const FWay& W : { FWay{ "Forward", true, false }, FWay{ "Back", true, true }, FWay{ "Left", false, true }, FWay{ "Right", false, false } })
+	{
+		const FSutureBinding B = FSutureKeys::Get(Save, W.Id);
+		for (int32 i = 0; i < 3; ++i) MapAxis(MoveA, B.At(i), W.bY, W.bNegative);
+	}
+	const bool bSwap = Save->Options.bSwapSticks;
+	Context->MapKey(MoveA, bSwap ? EKeys::Gamepad_Right2D : EKeys::Gamepad_Left2D).Modifiers.Add(NewObject<UInputModifierDeadZone>(this));
+	Context->MapKey(Actions["LookPad"], bSwap ? EKeys::Gamepad_Left2D : EKeys::Gamepad_Right2D).Modifiers.Add(NewObject<UInputModifierDeadZone>(this));
+	Context->MapKey(Actions["Look"], EKeys::Mouse2D);
+	const FSutureBinding Sprint = FSutureKeys::Get(Save, "Sprint"), Dodge = FSutureKeys::Get(Save, "Dodge");
+	auto Holds = [](const FSutureBinding& B, const FKey& K) { return B.Key == K || B.Alt == K || B.Pad == K; };
+	for (const FSutureCommand& C : FSutureKeys::Commands())
+	{
+		if (C.Id == "Forward" || C.Id == "Back" || C.Id == "Left" || C.Id == "Right") continue;
+		const FSutureBinding B = FSutureKeys::Get(Save, C.Id);
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const FKey& K = B.At(i);
+			if (!K.IsValid()) continue;
+			const bool bShared = (C.Id == "Dodge" && Holds(Sprint, K)) || (C.Id == "Sprint" && Holds(Dodge, K));
+			if (!bShared) Context->MapKey(Actions[C.Id], K);
+			else if (C.Id == "Dodge") Context->MapKey(Actions["DodgeSprint"], K);
+		}
+	}
+	Context->MapKey(Actions["Pause"], EKeys::Escape);
+	Context->MapKey(Actions["Pause"], EKeys::Gamepad_Special_Right);
+	Sub->AddMappingContext(Context, 0);
+}
+
+void ASuturePlayerController::Rumble(float Power, float Seconds)
+{
+	const float P = FMath::Clamp(Power, 0.f, 1.f) * USutureGameInstance::Get(this)->Save->Options.Rumble;
+	if (P < 0.03f || !FSutureInput::IsPad()) return;
+	PlayDynamicForceFeedback(P, Seconds, P > 0.3f, true, P > 0.3f, true);
+}
+
+void ASuturePlayerController::OnMove(const FInputActionValue& V) { if (Screen == ESutureScreen::None && !Scene.IsValid()) if (ASuturePlayer* P = Body()) P->Move(V.Get<FVector2D>()); }
 
 void ASuturePlayerController::OnLook(const FInputActionValue& V)
 {
 	ASuturePlayer* P = Body();
-	if (!P || Screen != ESutureScreen::None) return;
+	if (!P || Screen != ESutureScreen::None || Scene.IsValid()) return;
 	const USutureSave* S = USutureGameInstance::Get(this)->Save;
 	const FVector2D D = V.Get<FVector2D>() * 0.6f * S->Sensitivity;
 	if (P->GetLockTarget() && FMath::Abs(D.X) > 6.f && GetWorld()->GetTimeSeconds() > LockSwitchTime)
@@ -697,7 +1041,7 @@ void ASuturePlayerController::OnLook(const FInputActionValue& V)
 void ASuturePlayerController::OnLookPad(const FInputActionValue& V)
 {
 	ASuturePlayer* P = Body();
-	if (!P || Screen != ESutureScreen::None) return;
+	if (!P || Screen != ESutureScreen::None || Scene.IsValid()) return;
 	const USutureSave* S = USutureGameInstance::Get(this)->Save;
 	const FVector2D D = V.Get<FVector2D>();
 	if (P->GetLockTarget() && FMath::Abs(D.X) > 0.7f && GetWorld()->GetTimeSeconds() > LockSwitchTime)
@@ -706,11 +1050,18 @@ void ASuturePlayerController::OnLookPad(const FInputActionValue& V)
 		P->SwitchLock(FMath::Sign(D.X));
 		return;
 	}
-	const float Dt = GetWorld()->GetDeltaSeconds() * 70.f * S->Sensitivity;
-	P->Look(FVector2D(D.X, (S->bInvertY ? D.Y : -D.Y) * 0.7f) * Dt);
+	const float Dt = GetWorld()->GetDeltaSeconds() * 70.f * S->Options.PadSensitivity;
+	P->Look(FVector2D(D.X, (S->Options.bPadInvertY ? D.Y : -D.Y) * 0.7f) * Dt);
 }
 
-void ASuturePlayerController::OnSprint(const FInputActionValue& V) { if (ASuturePlayer* P = Body()) P->SetSprint(V.Get<bool>() && Screen == ESutureScreen::None); }
+void ASuturePlayerController::OnSprint(const FInputActionValue& V)
+{
+	ASuturePlayer* P = Body();
+	if (!P) return;
+	const bool bFree = Screen == ESutureScreen::None && !Scene.IsValid();
+	if (!USutureGameInstance::Get(this)->Save->Options.bToggleSprint) P->SetSprint(V.Get<bool>() && bFree);
+	else if (V.Get<bool>() && bFree) { P->SetSprint(!P->IsSprinting()); Standing = 0.f; }
+}
 
 void ASuturePlayerController::OnDodgeUp()
 {
@@ -731,6 +1082,13 @@ void ASuturePlayerController::PlayerTick(float Dt)
 {
 	Super::PlayerTick(Dt);
 	HurtFlash = FMath::Max(0.f, HurtFlash - Dt * 1.6f);
+	WatchQuests();
+	if (Banners.Num() > 0 && GetWorld()->GetTimeSeconds() - BannerStart > 3.6f && Speech.IsEmpty() && !GetScene())
+	{
+		const FBanner B = Banners[0];
+		Banners.RemoveAt(0);
+		ShowBanner(B);
+	}
 	// An open screen always holds the keyboard and gamepad focus, even after switching windows or clicking beside it.
 	if (ScreenWidget.IsValid() && !ScreenWidget->HasAnyUserFocusOrFocusedDescendants()) FSlateApplication::Get().SetAllUserFocus(ScreenWidget, EFocusCause::SetDirectly);
 	const bool bMenu = GetWorld()->GetMapName().EndsWith(TEXT("Menu"));
@@ -745,6 +1103,12 @@ void ASuturePlayerController::PlayerTick(float Dt)
 		USutureGameInstance::Get(this)->Save->Profiles.FindOrAdd(PS->Profile.Class) = PS->Profile;
 	}
 	if (DodgeHeld > 0.f && GetWorld()->GetTimeSeconds() - DodgeHeld > 0.28f) if (ASuturePlayer* P = Body()) P->SetSprint(true);
+	if (ASuturePlayer* P = Body(); P && P->IsSprinting() && DodgeHeld <= 0.f && USutureGameInstance::Get(this)->Save->Options.bToggleSprint)
+	{
+		// A sprint that was switched on ends when the player stops.
+		Standing = P->GetVelocity().Size2D() < 60.f ? Standing + Dt : 0.f;
+		if (Standing > 0.4f) P->SetSprint(false);
+	}
 
 	// While dead, follow a living ally.
 	const ASuturePlayer* P = Body();
@@ -756,7 +1120,7 @@ void ASuturePlayerController::PlayerTick(float Dt)
 			for (TActorIterator<ASuturePlayer> It(GetWorld()); It; ++It) if (It->IsAlive()) { Watching = *It; SetViewTargetWithBlend(*It, 0.8f); break; }
 		}
 	}
-	else if (Watching.IsValid() || (P && GetViewTarget() != P && Screen != ESutureScreen::Cinematic))
+	else if (Watching.IsValid() || (P && GetViewTarget() != P && Screen != ESutureScreen::Cinematic && !Scene.IsValid()))
 	{
 		Watching.Reset();
 		if (P) SetViewTargetWithBlend(GetPawn(), 0.3f);
@@ -767,7 +1131,29 @@ void ASuturePlayerController::PlayerTick(float Dt)
 		bVictoryShown = true;
 		if (!USutureGameInstance::Get(this)->bBot) OpenScreen(ESutureScreen::Victory);
 	}
+	// A conversation ends when the player walks away.
+	if (!Speech.IsEmpty() && (!P || !Speaker.IsValid() || FVector::Dist(P->GetActorLocation(), Speaker->GetActorLocation()) > 550.f)) Speech.Reset();
 	PlayMusic();
+}
+
+bool ASuturePlayerController::NextLine()
+{
+	if (Speech.IsEmpty()) return false;
+	SpeechStart = GetWorld()->GetTimeSeconds();
+	if (++SpeechLine >= Speech.Num()) Speech.Reset();
+	return true;
+}
+
+void ASuturePlayerController::ServerTalk_Implementation(ASutureNpc* Npc) { if (ASutureGameMode* GM = GetWorld()->GetAuthGameMode<ASutureGameMode>()) GM->TalkTo(Npc, this); }
+
+void ASuturePlayerController::ServerTake_Implementation(ASutureFind* Find) { if (ASutureGameMode* GM = GetWorld()->GetAuthGameMode<ASutureGameMode>()) GM->Take(Find, this); }
+
+void ASuturePlayerController::ClientTalk_Implementation(ASutureNpc* Npc, const TArray<FString>& Lines)
+{
+	Speaker = Npc;
+	Speech = Lines;
+	SpeechLine = 0;
+	SpeechStart = GetWorld()->GetTimeSeconds();
 }
 
 void ASuturePlayerController::PlayMusic()
@@ -791,6 +1177,7 @@ void ASuturePlayerController::PlayMusic()
 		}
 	}
 	if (Music) Music->SetVolumeMultiplier(FMath::Max(0.001f, Volume));
+	if (Ambience) Ambience->SetVolumeMultiplier(FMath::Max(0.001f, 0.5f * USutureGameInstance::Get(this)->Save->Options.Ambience));
 	if (!bMenu && !Ambience)
 	{
 		if (USoundBase* S = USutureFxLib::FindSound("Ambience")) Ambience = UGameplayStatics::SpawnSound2D(this, S, 0.5f, 1.f, 0.f, nullptr, false, false);
@@ -845,6 +1232,7 @@ void ASuturePlayerController::ServerJoin_Implementation(const FSutureProfile& In
 	P.Power = FMath::Clamp(P.Power, 0, 60);
 	P.Will = FMath::Clamp(P.Will, 0, 60);
 	P.Shards = FMath::Max(0, P.Shards);
+	P.Relics &= SutureRelic::All;
 	PS->Profile = P;
 	PS->SetPlayerName(P.Name);
 	PS->bReady = true;
@@ -888,11 +1276,63 @@ void ASuturePlayerController::ClientProgress_Implementation(const FSutureProfile
 
 void ASuturePlayerController::ClientAnnounce_Implementation(const FString& Title, const FString& Sub, FLinearColor Color)
 {
-	BannerTitle = Title;
-	BannerSub = Sub;
-	BannerColor = Color;
+	// Death interrupts everything. Other messages wait until the previous one has been read.
+	if (Title == TEXT("DÉVORÉ")) Banners.Reset();
+	else
+	{
+		// Old news is dropped when a lot happens at once.
+		if (Banners.Num() >= 3) Banners.RemoveAt(0);
+		Banners.Add({ Title, Sub, Color });
+		return;
+	}
+	ShowBanner({ Title, Sub, Color });
+}
+
+void ASuturePlayerController::ShowBanner(const FBanner& B)
+{
+	BannerTitle = B.Title;
+	BannerSub = B.Sub;
+	BannerColor = B.Color;
 	BannerStart = GetWorld()->GetTimeSeconds();
 	USutureFxLib::Sound(this, "Banner", GetFocalLocation(), 1.f);
+}
+
+void ASuturePlayerController::WatchQuests()
+{
+	const ASutureGameState* GS = GetWorld()->GetGameState<ASutureGameState>();
+	if (!GS || !Body()) return;
+	for (const FSutureQuestState& Q : GS->Quests)
+	{
+		const int32* Before = SeenCounts.Find(Q.Id);
+		const FSutureQuestRow* Row = USutureData::Get(this)->Quest(Q.Id);
+		if (Row && bSeen && Q.Count > (Before ? *Before : 0) && Row->Count > 1)
+		{
+			ItemText = Row->Type == ESutureQuestType::Collect ? FString::Printf(TEXT("+1   %s     %d / %d"), *Row->Item, Q.Count, Row->Count) : FString::Printf(TEXT("%s     %d / %d"), *Row->DisplayName, Q.Count, Row->Count);
+			ItemStart = GetWorld()->GetTimeSeconds();
+			if (Row->Type != ESutureQuestType::Find) USutureFxLib::Sound(this, "Heal", Body()->GetActorLocation(), 0.45f);
+		}
+		SeenCounts.Add(Q.Id, Q.Count);
+	}
+	bSeen = true;
+}
+
+void ASuturePlayerController::ClientPresent_Implementation(ASutureEnemy* Boss)
+{
+	// A menu or a conversation would hide the scene.
+	if (Screen != ESutureScreen::None) CloseScreen();
+	Speech.Reset();
+	if (FApp::CanEverRender()) Scene = ASutureBossScene::Present(this, Boss);
+	else ServerSkipScene();
+}
+
+void ASuturePlayerController::ServerSkipScene_Implementation() { if (ASutureGameMode* GM = GetWorld()->GetAuthGameMode<ASutureGameMode>()) GM->SkipScene(this); }
+
+void ASuturePlayerController::SkipScene()
+{
+	if (!Scene.IsValid() || !Scene->CanSkip()) return;
+	Scene->Finish();
+	Scene.Reset();
+	ServerSkipScene();
 }
 
 void ASuturePlayerController::ClientSpectate_Implementation(ASuturePlayer* Mate)
@@ -907,4 +1347,8 @@ void ASuturePlayerController::ClientAtAnchor_Implementation(ASutureAnchor* Ancho
 	if (!USutureGameInstance::Get(this)->bBot) OpenScreen(ESutureScreen::Anchor);
 }
 
-void ASuturePlayerController::ClientHurt_Implementation(float Fraction) { HurtFlash = FMath::Clamp(HurtFlash + 0.25f + Fraction, 0.f, 1.f); }
+void ASuturePlayerController::ClientHurt_Implementation(float Fraction) 
+{
+	HurtFlash = FMath::Clamp(HurtFlash + 0.25f + Fraction, 0.f, 1.f);
+	Rumble(0.45f + Fraction * 1.5f, 0.22f + Fraction * 0.4f);
+}

@@ -25,11 +25,12 @@ public:
 private:
 	UPROPERTY(Replicated) FName AttackId;
 	UPROPERTY(Replicated) TObjectPtr<ASutureCharacter> Shooter;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Light;
 
 	float Damage = 0.f;
 	float Travelled = 0.f;
+	float Age = 0.f;
 	TWeakObjectPtr<ASutureCharacter> Target;
 };
 

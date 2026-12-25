@@ -93,7 +93,13 @@ void ASutureCharacter::LoadLoco(FName RowName)
 
 bool ASutureCharacter::IsInvulnerable() const
 {
-	return LocalAction.Type == ESutureActionType::Rest
+	// Nobody can hurt the party while a boss makes its entrance.
+	if (!IsEnemy())
+	{
+		const ASutureGameState* GS = GetWorld()->GetGameState<ASutureGameState>();
+		if (GS && GS->ActiveBoss && GS->ActiveBoss->GetLocalAction().Type == ESutureActionType::Taunt) return true;
+	}
+	return LocalAction.Type == ESutureActionType::Rest || LocalAction.Type == ESutureActionType::Taunt
 		|| (LocalAction.Type == ESutureActionType::Dodge && ActionElapsed >= DodgeSafeFrom && ActionElapsed <= DodgeSafeTo);
 }
 
@@ -119,6 +125,7 @@ float ASutureCharacter::GetActionLength() const
 	case ESutureActionType::Heal: return HealTime;
 	case ESutureActionType::Rest: return MAX_flt;
 	case ESutureActionType::Death: return MAX_flt;
+	case ESutureActionType::Taunt: return TauntAnim ? TauntAnim->GetPlayLength() / GetTauntPace() : 0.f;
 	default: return 0.f;
 	}
 }
@@ -129,14 +136,15 @@ float ASutureCharacter::GetActionAnimTime(const UAnimSequence* Seq) const
 	if (LocalAction.Type == ESutureActionType::Attack && CurrentAttack)
 	{
 		const FSutureAttackRow& R = *CurrentAttack;
-		if (ActionElapsed < R.Windup)
+		const float Shown = ActionElapsed < R.Windup ? ActionElapsed : FMath::Max(R.Windup, ActionElapsed - VisualLag);
+		if (Shown < R.Windup)
 		{
 			// Ease in so that the wind-up reads clearly, then snaps into the blow.
-			const float T = ActionElapsed / FMath::Max(R.Windup, 0.01f);
+			const float T = Shown / FMath::Max(R.Windup, 0.01f);
 			return Length * R.Contact * FMath::Lerp(T, T * T, 0.35f);
 		}
 		const float After = R.Active + R.Recovery;
-		return Length * FMath::Lerp(R.Contact, 1.f, FMath::Clamp((ActionElapsed - R.Windup) / FMath::Max(After, 0.01f), 0.f, 1.f));
+		return Length * FMath::Lerp(R.Contact, 1.f, FMath::Clamp((Shown - R.Windup) / FMath::Max(After, 0.01f), 0.f, 1.f));
 	}
 	if (LocalAction.Type == ESutureActionType::Death) return FMath::Min(ActionElapsed, Length - 0.02f);
 	if (LocalAction.Type == ESutureActionType::Rest) return FMath::Min(ActionElapsed, Length - 0.02f);
@@ -165,6 +173,7 @@ void ASutureCharacter::ClearAction()
 	LocalAction = Action;
 	LocalAction.Type = ESutureActionType::None;
 	CurrentAttack = nullptr;
+	WeaponMesh->SetOverlayMaterial(nullptr);
 	if (USutureAnim* Anim = Cast<USutureAnim>(GetMesh()->GetAnimInstance())) Anim->StopAction(0.18f);
 	UpdateSpeed();
 }
@@ -214,6 +223,8 @@ void ASutureCharacter::BeginLocalAction(const FSutureAction& NewAction)
 	AlreadyHit.Reset();
 	ActionStart = GetActorLocation();
 	CurrentAttack = nullptr;
+	VisualLag = FreezeTime = 0.f;
+	WeaponMesh->SetOverlayMaterial(nullptr);
 	USutureAnim* Anim = Cast<USutureAnim>(GetMesh()->GetAnimInstance());
 	const FVector Dir = FRotator(0.f, NewAction.Yaw, 0.f).Vector();
 	const UAnimSequence* Seq = nullptr;
@@ -232,6 +243,7 @@ void ASutureCharacter::BeginLocalAction(const FSutureAction& NewAction)
 		Seq = CurrentAttack->Anim.LoadSynchronous();
 		SetActorRotation(FRotator(0.f, NewAction.Yaw, 0.f));
 		USutureFxLib::Sound(this, CurrentAttack->Type == ESutureAttackType::Melee ? FName("Effort") : FName("Charge"), GetActorLocation(), 0.35f);
+		FSutureSpell::Windup(this, NewAction.Attack, *CurrentAttack);
 		break;
 	case ESutureActionType::Dodge:
 		Seq = LocoSet.Dodge;
@@ -256,6 +268,12 @@ void ASutureCharacter::BeginLocalAction(const FSutureAction& NewAction)
 	case ESutureActionType::Rest:
 		Seq = LocoSet.Rest;
 		Blend = 0.3f;
+		break;
+	case ESutureActionType::Taunt:
+		Seq = TauntAnim;
+		Blend = 0.25f;
+		// The slow entrance has its own sounds.
+		if (GetTauntPace() > 1.f) USutureFxLib::Sound(this, "Roar", GetActorLocation(), 1.f);
 		break;
 	case ESutureActionType::Death:
 		Seq = LocoSet.Death;
@@ -289,11 +307,23 @@ void ASutureCharacter::Tick(float Dt)
 	Super::Tick(Dt);
 	const float Scale = IsSlowed() ? 0.45f : 1.f;
 	HitFlash = FMath::Max(0.f, HitFlash - Dt * 5.f);
+	if (FreezeTime > 0.f) { FreezeTime -= Dt; VisualLag += Dt; }
+	else VisualLag = FMath::FInterpTo(VisualLag, 0.f, Dt, 12.f);
+	FVector Base, Tip;
+	if (LocalAction.Type == ESutureActionType::Attack && Dt > 0.f && ASutureTrail::Edge(WeaponMesh, Base, Tip))
+	{
+		// The capsule's own movement does not count.
+		const FVector Local = Tip - GetActorLocation();
+		BladeVelocity = ActionElapsed > 0.f ? (Local - BladeTip) / Dt : FVector::ZeroVector;
+		BladeTip = Local;
+	}
+	else BladeVelocity = FVector::ZeroVector;
 
 	if (HasAuthority() && IsAlive())
 	{
 		// A real fall or jump leaves this small sphere at once.
-		const bool bWedged = GetCharacterMovement()->IsFalling() && FVector::DistSquared(GetActorLocation(), WedgedAt) < FMath::Square(30.f);
+		// Enemies far from everybody are paused, sometimes in mid-air: they are not caught.
+		const bool bWedged = GetCharacterMovement()->IsComponentTickEnabled() && GetCharacterMovement()->IsFalling() && FVector::DistSquared(GetActorLocation(), WedgedAt) < FMath::Square(30.f);
 		if (!bWedged) WedgedAt = GetActorLocation();
 		WedgedTime = bWedged ? WedgedTime + Dt : 0.f;
 		if (WedgedTime > 0.6f)
@@ -322,7 +352,7 @@ void ASutureCharacter::Tick(float Dt)
 				{
 					bStruck = true;
 					OnAttackStrike(Row);
-					USutureFxLib::AttackFx(this, Row);
+					FSutureSpell::Strike(this, LocalAction.Attack, Row);
 					if (HasAuthority()) ServerStrike(Row);
 				}
 				if (HasAuthority() && (Row.Type == ESutureAttackType::Melee || Row.Type == ESutureAttackType::Blink)) StrikeArc(Row);
@@ -375,6 +405,7 @@ float ASutureCharacter::HitOne(ASutureCharacter* Target, const FSutureAttackRow&
 	Hit.bParryable = Row.bParryable;
 	Hit.bRanged = bRanged;
 	Hit.Color = Row.Color;
+	Hit.Attack = Row.Id;
 	const float Dealt = Target->ReceiveHit(Hit);
 	if (Dealt > 0.f)
 	{
@@ -561,7 +592,7 @@ float ASutureCharacter::ReceiveHit(const FSutureHit& Hit)
 	Damage = FMath::Min(Damage, Health);
 	Health -= Damage;
 	HitFlash = 1.f;
-	MultiHitFx(GetAimLocation() - Away * GetCapsuleComponent()->GetScaledCapsuleRadius(), Hit.Color, uint8(ESutureFx::Hit), Damage);
+	MultiHitFx(GetAimLocation() - Away * GetCapsuleComponent()->GetScaledCapsuleRadius(), Hit.Color, uint8(ESutureFx::Hit), Damage, Hit.Attack, From);
 	OnDamaged(Damage, From);
 	if (Health <= 0.f)
 	{
@@ -588,8 +619,19 @@ void ASutureCharacter::Die(ASutureCharacter* Killer)
 	StartAction(ESutureActionType::Death, NAME_None, GetActorRotation().Yaw);
 }
 
-void ASutureCharacter::MultiHitFx_Implementation(FVector_NetQuantize At, FLinearColor Color, uint8 Kind, float Amount)
+void ASutureCharacter::MultiHitFx_Implementation(FVector_NetQuantize At, FLinearColor Color, uint8 Kind, float Amount, FName Attack, ASutureCharacter* From)
 {
 	HitFlash = Kind == uint8(ESutureFx::Hit) ? 1.f : HitFlash;
+	if (Kind == uint8(ESutureFx::Parry)) LastParry = GetWorld()->GetTimeSeconds();
+	const FSutureAttackRow* Row = Attack.IsNone() ? nullptr : USutureData::Get(this)->Attack(Attack);
+	if (Kind == uint8(ESutureFx::Hit) && Row)
+	{
+		// Both bodies hang for an instant: this is what gives weight to a blow.
+		const float Hold = FMath::GetMappedRangeValueClamped(FVector2D(10.f, 80.f), FVector2D(0.045f, 0.12f), Row->PoiseDamage);
+		Freeze(Hold);
+		if (From && Row->Type != ESutureAttackType::Projectile && Row->Type != ESutureAttackType::Area) From->Freeze(Hold);
+		FSutureSpell::Hit(this, Attack, *Row, At, (GetActorLocation() - FVector(At)).GetSafeNormal2D(), Amount);
+		return;
+	}
 	USutureFxLib::Burst(this, ESutureFx(Kind), At, Color, 1.f);
 }

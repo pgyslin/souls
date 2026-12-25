@@ -32,6 +32,8 @@ void ASutureEnemy::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(ASutureEnemy, EnemyId, COND_InitialOnly);
 	DOREPLIFETIME(ASutureEnemy, Phase);
+	DOREPLIFETIME(ASutureEnemy, EntrancePace);
+	DOREPLIFETIME(ASutureEnemy, bDormant);
 }
 
 ASutureEnemy* ASutureEnemy::Spawn(UWorld* World, FName Id, const FTransform& At, AActor* Owner)
@@ -77,6 +79,7 @@ void ASutureEnemy::Setup()
 	WeaponMesh->SetStaticMesh(Row->Weapon.LoadSynchronous());
 	OffhandMesh->SetStaticMesh(Row->Offhand.LoadSynchronous());
 	LoadLoco(Row->Loco);
+	TauntAnim = Row->Intro.LoadSynchronous();
 	Power = Row->Power;
 	BaseSpeed = Row->RunSpeed;
 	if (Row->bBoss)
@@ -127,16 +130,22 @@ float ASutureEnemy::ReceiveHit(const FSutureHit& Hit)
 void ASutureEnemy::OnDamaged(float Amount, ASutureCharacter* From)
 {
 	if (!From) return;
+	if (IsHarmless()) { FleeFrom = From->GetActorLocation(); FleeUntil = GetWorld()->GetTimeSeconds() + 6.f; return; }
 	Threat.FindOrAdd(From) += Amount;
 	if (!Target.IsValid()) Target = From;
 	// Nearby allies join the fight.
 	for (TActorIterator<ASutureEnemy> It(GetWorld()); It; ++It)
 	{
-		if (*It != this && It->IsAlive() && !It->bDormant && !It->Target.IsValid() && FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 900.f) It->Target = From;
+		if (*It != this && It->IsAlive() && !It->bDormant && !It->IsHarmless() && !It->Target.IsValid() && FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 900.f) It->Target = From;
 	}
 }
 
-void ASutureEnemy::ForceTarget(ASutureCharacter* C) { Target = C; bDormant = false; }
+void ASutureEnemy::ForceTarget(ASutureCharacter* C) 
+{
+	Target = C;
+	bDormant = false;
+	if (TauntAnim && C) StartAction(ESutureActionType::Taunt, NAME_None, (C->GetActorLocation() - GetActorLocation()).Rotation().Yaw);
+}
 
 void ASutureEnemy::Die(ASutureCharacter* Killer)
 {
@@ -288,9 +297,54 @@ void ASutureEnemy::MoveTowards(const FVector& At, float Dt)
 	if (!bFollowing || StuckTime > 1.f) AddMovementInput((At - GetActorLocation()).GetSafeNormal2D());
 }
 
+void ASutureEnemy::Wander(float Dt)
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	bRunning = false;
+	const float FromHome = FVector::Dist2D(GetActorLocation(), Home);
+	if (Health < MaxHealth && FromHome < 500.f) Health = FMath::Min(MaxHealth, Health + MaxHealth * 0.1f * Dt);
+	if (Row->WalkSpeed <= 0.f) return;
+	if (FromHome > 900.f || PatrolAt < Now)
+	{
+		PatrolAt = Now + FMath::FRandRange(6.f, 13.f);
+		PatrolGoal = FromHome > 900.f || Row->bBoss ? Home : Home + FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f).Vector() * FMath::FRandRange(100.f, 420.f);
+	}
+	if (!PatrolGoal.IsZero() && FVector::Dist2D(GetActorLocation(), PatrolGoal) > 90.f)
+	{
+		Face(PatrolGoal, Dt, 180.f);
+		MoveTowards(PatrolGoal, Dt);
+	}
+}
+
+void ASutureEnemy::Flee(float Dt)
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	for (TActorIterator<ASuturePlayer> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsAlive() || FVector::Dist(It->GetActorLocation(), GetActorLocation()) > Row->Aggro) continue;
+		FleeFrom = It->GetActorLocation();
+		FleeUntil = Now + 3.5f;
+	}
+	if (Now > FleeUntil) { Wander(Dt); return; }
+	bRunning = true;
+	FVector Away = (GetActorLocation() - FleeFrom).GetSafeNormal2D();
+	// Curve back towards home when the flight goes too far.
+	const FVector Back = Home - GetActorLocation();
+	if (Back.Size2D() > 3500.f) Away = (Away + Back.GetSafeNormal2D() * 1.4f).GetSafeNormal2D();
+	const FVector Goal = GetActorLocation() + Away * 700.f;
+	Face(Goal, Dt, Row->TurnRate);
+	MoveTowards(Goal, Dt);
+}
+
 void ASutureEnemy::Think(float Dt)
 {
 	const float Now = GetWorld()->GetTimeSeconds();
+	if (IsHarmless())
+	{
+		if (IsBusy()) return;
+		if (Row->bFlees) Flee(Dt); else Wander(Dt);
+		return;
+	}
 	if (Target.IsValid() && !Target->IsAlive()) { Target.Reset(); NextPick = 0.f; }
 	PickTarget();
 	if (LocalAction.Type == ESutureActionType::Attack && CurrentAttack)
@@ -307,19 +361,7 @@ void ASutureEnemy::Think(float Dt)
 
 	if (!Target.IsValid())
 	{
-		bRunning = false;
-		const float FromHome = FVector::Dist2D(GetActorLocation(), Home);
-		if (Health < MaxHealth && FromHome < 500.f) Health = FMath::Min(MaxHealth, Health + MaxHealth * 0.1f * Dt);
-		if (FromHome > 900.f || PatrolAt < Now)
-		{
-			PatrolAt = Now + FMath::FRandRange(6.f, 13.f);
-			PatrolGoal = FromHome > 900.f || Row->bBoss ? Home : Home + FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f).Vector() * FMath::FRandRange(100.f, 420.f);
-		}
-		if (!PatrolGoal.IsZero() && FVector::Dist2D(GetActorLocation(), PatrolGoal) > 90.f)
-		{
-			Face(PatrolGoal, Dt, 180.f);
-			MoveTowards(PatrolGoal, Dt);
-		}
+		Wander(Dt);
 		return;
 	}
 
@@ -349,6 +391,20 @@ void ASutureEnemy::Think(float Dt)
 
 void ASutureEnemy::Tick(float Dt)
 {
-	if (HasAuthority() && Row && IsAlive() && !bDormant) Think(Dt);
+	if (HasAuthority() && Row && !Row->bBoss && GetWorld()->GetTimeSeconds() > NextCheck)
+	{
+		// Creatures far from every player only think and move now and then.
+		NextCheck = GetWorld()->GetTimeSeconds() + FMath::FRandRange(0.5f, 0.8f);
+		float Near = MAX_flt;
+		for (TActorIterator<ASuturePlayer> It(GetWorld()); It; ++It) Near = FMath::Min(Near, FVector::Dist(It->GetActorLocation(), GetActorLocation()));
+		const bool bNowFar = Near > 11000.f && IsAlive() && !Target.IsValid();
+		if (bNowFar != bFar)
+		{
+			bFar = bNowFar;
+			GetCharacterMovement()->SetComponentTickEnabled(!bFar);
+			SetActorTickInterval(bFar ? 0.5f : 0.f);
+		}
+	}
+	if (HasAuthority() && Row && IsAlive() && !bDormant && !bPassive && !bFar) Think(Dt);
 	Super::Tick(Dt);
 }

@@ -2,6 +2,7 @@
 #include "SutureEnemy.h"
 #include "SutureFx.h"
 #include "SutureGame.h"
+#include "SutureLife.h"
 #include "SutureWorld.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -68,6 +69,40 @@ void ASuturePlayer::OnRep_PlayerState()
 	ApplyProfile(false);
 }
 
+void ASuturePlayer::Wear(const FSutureClassRow& Row, FName Class)
+{
+	ClassRow = &Row;
+	BaseSpeed = Row.MoveSpeed;
+	if (LoadedClass == Class) return;
+	LoadedClass = Class;
+	GetMesh()->SetSkeletalMesh(LoadBody(Row.Mesh));
+	WeaponMesh->SetStaticMesh(Row.Weapon.LoadSynchronous());
+	OffhandMesh->SetStaticMesh(Row.Offhand.LoadSynchronous());
+	LoadLoco(Row.Loco);
+}
+
+void ASuturePlayer::ShowAs(FName Class)
+{
+	const FSutureClassRow* Row = USutureData::Get(this)->Class(Class);
+	if (!Row) return;
+	Wear(*Row, Class);
+	Power = Row->Power;
+	Health = MaxHealth = Row->Health;
+	Stamina = MaxStamina = Row->Stamina;
+	Focus = MaxFocus = Row->Focus;
+	// Nobody controls this one, but it still walks.
+	GetCharacterMovement()->bRunPhysicsWithNoController = true;
+}
+
+void ASuturePlayer::ShowAttack(FName Attack, float Yaw)
+{
+	const FSutureAttackRow* A = USutureData::Get(this)->Attack(Attack);
+	if (!A || !HasAuthority()) return;
+	const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector();
+	AimPoint = GetActorLocation() + Dir * (A->Type == ESutureAttackType::Projectile ? 1600.f : 330.f);
+	StartAction(ESutureActionType::Attack, Attack, Yaw);
+}
+
 void ASuturePlayer::ApplyProfile(bool bRefill)
 {
 	const ASuturePlayerState* PS = GetPlayerState<ASuturePlayerState>();
@@ -75,27 +110,18 @@ void ASuturePlayer::ApplyProfile(bool bRefill)
 	const FSutureProfile& P = PS->Profile;
 	const FSutureClassRow* Row = USutureData::Get(this)->Class(P.Class);
 	if (!Row) return;
-	ClassRow = Row;
-	if (LoadedClass != P.Class)
-	{
-		LoadedClass = P.Class;
-		GetMesh()->SetSkeletalMesh(LoadBody(Row->Mesh));
-		WeaponMesh->SetStaticMesh(Row->Weapon.LoadSynchronous());
-		OffhandMesh->SetStaticMesh(Row->Offhand.LoadSynchronous());
-		LoadLoco(Row->Loco);
-	}
-	BaseSpeed = Row->MoveSpeed;
+	Wear(*Row, P.Class);
 	BlockRatio = Row->Block;
 	Defense = Row->Defense;
-	Power = Row->Power * (1.f + 0.05f * P.Power);
+	Power = Row->Power * (1.f + 0.05f * P.Power) * (P.Has(SutureRelic::Strength) ? 1.08f : 1.f);
 	MaxPoise = Row->Poise;
 	if (HasAuthority())
 	{
 		const float Ratio = MaxHealth > 0.f ? Health / MaxHealth : 1.f;
-		MaxHealth = Row->Health * (1.f + 0.06f * P.Vitality);
-		MaxStamina = Row->Stamina * (1.f + 0.03f * P.Endurance);
-		MaxFocus = Row->Focus * (1.f + 0.05f * P.Will);
-		MaxFlasks = Row->Flasks;
+		MaxHealth = Row->Health * (1.f + 0.06f * P.Vitality) * (P.Has(SutureRelic::Life) ? 1.1f : 1.f);
+		MaxStamina = Row->Stamina * (1.f + 0.03f * P.Endurance) * (P.Has(SutureRelic::Breath) ? 1.1f : 1.f);
+		MaxFocus = Row->Focus * (1.f + 0.05f * P.Will) * (P.Has(SutureRelic::Mind) ? 1.1f : 1.f);
+		MaxFlasks = Row->Flasks + (P.Has(SutureRelic::Flask) ? 1 : 0);
 		Health = bRefill ? MaxHealth : MaxHealth * Ratio;
 		if (bRefill)
 		{
@@ -312,11 +338,29 @@ ASutureAnchor* ASuturePlayer::FindAnchor() const
 	return nullptr;
 }
 
+ASutureNpc* ASuturePlayer::FindNpc() const
+{
+	for (TActorIterator<ASutureNpc> It(GetWorld()); It; ++It) if (FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 330.f) return *It;
+	return nullptr;
+}
+
+ASutureFind* ASuturePlayer::FindObject() const
+{
+	for (TActorIterator<ASutureFind> It(GetWorld()); It; ++It) if (FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 330.f && It->CanTake()) return *It;
+	return nullptr;
+}
+
 void ASuturePlayer::Interact()
 {
 	if (!IsAlive()) return;
 	if (LocalAction.Type == ESutureActionType::Rest) { ServerStand(); return; }
 	if (IsBusy()) return;
+	if (ASuturePlayerController* PC = Cast<ASuturePlayerController>(GetController()))
+	{
+		if (PC->NextLine()) return;
+		if (ASutureFind* F = FindObject()) { PC->ServerTake(F); return; }
+		if (ASutureNpc* N = FindNpc()) { PC->ServerTalk(N); return; }
+	}
 	if (ASutureAnchor* A = FindAnchor()) ServerRest(A);
 }
 
@@ -438,20 +482,29 @@ void ASuturePlayer::FellOutOfWorld(const UDamageType& Type)
 void ASuturePlayer::UpdateCamera(float Dt)
 {
 	Kick = FMath::Max(0.f, Kick - Dt * 6.f);
+	Trauma = FMath::Max(0.f, Trauma - Dt * 1.7f);
+	const FSutureOptions& Op = USutureGameInstance::Get(this)->Save->Options;
+	const float Force = Trauma * Trauma * Op.Shake, Time = GetWorld()->GetTimeSeconds() * 22.f;
+	Camera->SetRelativeRotation(FRotator(FMath::PerlinNoise1D(Time) * 2.2f, FMath::PerlinNoise1D(Time + 71.f) * 1.8f, FMath::PerlinNoise1D(Time + 143.f) * 3.2f) * Force);
+	Camera->SetRelativeLocation(FVector(0.f, FMath::PerlinNoise1D(Time + 211.f), FMath::PerlinNoise1D(Time + 307.f)) * Force * 16.f);
+	Camera->PostProcessSettings.bOverride_SceneFringeIntensity = true;
+	Camera->PostProcessSettings.SceneFringeIntensity = Force * 4.f * Op.Fringe;
 	const float Speed = GetVelocity().Size2D();
-	Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, 78.f + (Speed > 560.f ? 6.f : 0.f) - Kick * 1.5f, Dt, 8.f));
-	float Length = 370.f;
+	Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, Op.Fov + (Speed > 560.f ? 6.f : 0.f) - Kick * 1.5f + Force * 7.f, Dt, 8.f));
+	const float Usual = 370.f * Op.CameraDistance;
+	float Length = Usual;
 	if (LockTarget.IsValid())
 	{
 		if (!LockTarget->IsAlive() || FVector::Dist(LockTarget->GetActorLocation(), GetActorLocation()) > 3600.f)
 		{
+			const bool bNext = Op.bLockNext || LockTarget->IsAlive();
 			LockTarget.Reset();
-			SwitchLock(0.f);
+			if (bNext) SwitchLock(0.f);
 		}
 		else if (Controller)
 		{
 			const float Half = LockTarget->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-			Length = 370.f + FMath::Clamp((Half - 92.f) * 1.1f, 0.f, 420.f);
+			Length = Usual + FMath::Clamp((Half - 92.f) * 1.1f, 0.f, 420.f);
 			FRotator Want = (LockTarget->GetActorLocation() - (GetActorLocation() + FVector(0, 0, 90))).Rotation();
 			Want.Pitch = FMath::Clamp(Want.Pitch - 9.f, -38.f, 22.f);
 			Want.Roll = 0.f;
@@ -494,4 +547,10 @@ void ASuturePlayer::Tick(float Dt)
 		SafeTimer += Dt;
 		if (SafeTimer > 1.f && M->IsMovingOnGround()) { SafeTimer = 0.f; SafeSpot = GetActorLocation(); }
 	}
+}
+
+void ASuturePlayer::AddShake(float Amount)
+{
+	Trauma = FMath::Clamp(Trauma + Amount, 0.f, 1.f);
+	if (ASuturePlayerController* PC = Cast<ASuturePlayerController>(GetController()); PC && PC->IsLocalController()) PC->Rumble(Amount * 1.1f, 0.1f + Amount * 0.25f);
 }

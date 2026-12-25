@@ -33,23 +33,35 @@ public:
 	bool IsFighting() const { return Target.IsValid() && IsAlive(); }
 	const FSutureEnemyRow* GetRow() const { return Row; }
 	int32 GetPhase() const { return Phase; }
+	/** Set by the tests: takes blows and reacts, but never acts. */
+	bool bPassive = false;
+	/** Training dummies and wild beasts never attack. */
+	bool IsHarmless() const { return Row && Row->Attacks.IsEmpty(); }
 
 	UPROPERTY(ReplicatedUsing = OnRep_EnemyId) FName EnemyId;
 	UPROPERTY(Replicated) uint8 Phase = 1;
+	/** Speed of the entrance: slow for the presentation of the first meeting, fast afterwards. */
+	UPROPERTY(Replicated) float EntrancePace = 1.4f;
+	float GetEntranceLength() const { return GetActionLength(); }
 
 	FVector Home = FVector::ZeroVector;
-	bool bDormant = false;
+	UPROPERTY(Replicated) bool bDormant = false;
+	/** A boss waits in the first pose of its entrance. */
+	virtual const UAnimSequence* GetWaitingPose() const override { return bDormant ? TauntAnim.Get() : nullptr; }
 
 protected:
 	UFUNCTION() void OnRep_EnemyId();
 	virtual void OnDamaged(float Amount, ASutureCharacter* From) override;
 	virtual float GetOutgoingScale() const override;
+	virtual float GetTauntPace() const override { return EntrancePace; }
 	virtual float GetDesiredSpeed() const override;
 	virtual void OnActionFinished() override;
 
 private:
 	void Setup();
 	void Think(float Dt);
+	void Wander(float Dt);
+	void Flee(float Dt);
 	void PickTarget();
 	void UpdatePhase();
 	bool ChooseAttack(float Distance);
@@ -72,4 +84,8 @@ private:
 	FName LastAttack;
 	int32 Minions = 0;
 	float StuckTime = 0.f;
+	float FleeUntil = 0.f;
+	FVector FleeFrom = FVector::ZeroVector;
+	float NextCheck = 0.f;
+	bool bFar = false;
 };

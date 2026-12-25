@@ -83,5 +83,45 @@
   "folder": "/Game/Meshes/World",
   "nanite": false,
   "collision": "none"
+ },
+ "SM_Tent": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Cart": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_WindmillSails": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Shrine": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Forge": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_WoodFence": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_IronPiece": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_CrowWing": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
  }
 }

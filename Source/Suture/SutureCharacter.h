@@ -66,6 +66,8 @@ public:
 	float BlockRatio = 0.6f;
 	float BaseSpeed = 480.f;
 	float BlockStart = -100.f;
+	/** Last parry shown on this machine. */
+	float LastParry = -100.f;
 
 	FSutureLocoRow LocoRow;
 	UPROPERTY() FSutureLocoSet LocoSet;
@@ -80,6 +82,8 @@ public:
 	const FSutureAttackRow* GetAttackRow() const { return CurrentAttack; }
 	float GetActionElapsed() const { return ActionElapsed; }
 	float GetActionAnimTime(const UAnimSequence* Seq) const;
+	/** Pose held instead of the usual movements, or none. */
+	virtual const UAnimSequence* GetWaitingPose() const { return nullptr; }
 	float GetStatusTint() const;
 
 	// --- Combat ------------------------------------------------------------
@@ -92,12 +96,16 @@ public:
 	void StartAction(ESutureActionType Type, FName Attack, float Yaw);
 	void ClearAction();
 
-	UFUNCTION(NetMulticast, Unreliable) void MultiHitFx(FVector_NetQuantize At, FLinearColor Color, uint8 Kind, float Amount);
+	UFUNCTION(NetMulticast, Unreliable) void MultiHitFx(FVector_NetQuantize At, FLinearColor Color, uint8 Kind, float Amount, FName Attack = NAME_None, ASutureCharacter* From = nullptr);
+	/** Holds the picture of the action for a moment when a blow connects. Only visual. */
+	void Freeze(float Time) { FreezeTime = FMath::Max(FreezeTime, Time); }
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> WeaponMesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> OffhandMesh;
 
 	FVector AimPoint = FVector::ZeroVector;
+	/** Speed of the tip of the weapon, for the plane of the cut effects. */
+	FVector BladeVelocity = FVector::ZeroVector;
 
 protected:
 	virtual void OnActionFinished() {}
@@ -106,6 +114,7 @@ protected:
 	virtual float GetParryWindow() const { return 0.f; }
 	virtual bool KeepsFacing() const { return false; }
 	virtual void OnAttackStrike(const FSutureAttackRow& Row) {}
+	virtual float GetTauntPace() const { return 1.4f; }
 
 	UFUNCTION() void OnRep_Action();
 	void BeginLocalAction(const FSutureAction& NewAction);
@@ -125,6 +134,7 @@ protected:
 	/** What this machine is currently showing. */
 	FSutureAction LocalAction;
 	const FSutureAttackRow* CurrentAttack = nullptr;
+	UPROPERTY() TObjectPtr<UAnimSequence> TauntAnim;
 	float ActionElapsed = 0.f;
 	/** Time spent wedged between two edges: falling without moving. */
 	float WedgedTime = 0.f;
@@ -133,6 +143,9 @@ protected:
 	float PoiseDelay = 0.f;
 	float StaminaDelay = 0.f;
 	float HitFlash = 0.f;
+	float FreezeTime = 0.f;
+	float VisualLag = 0.f;
+	FVector BladeTip = FVector::ZeroVector;
 	TArray<TWeakObjectPtr<ASutureCharacter>> AlreadyHit;
 	FVector ActionStart = FVector::ZeroVector;
 

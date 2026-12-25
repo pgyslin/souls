@@ -232,5 +232,155 @@
   "nanite": true,
   "collision": "complex",
   "src": "tree_stump_01"
+ },
+ "SM_FlowerEmpodium_1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_empodium"
+ },
+ "SM_FlowerEmpodium_2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_empodium"
+ },
+ "SM_FlowerEmpodium_3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_empodium"
+ },
+ "SM_FlowerEmpodium_4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_empodium"
+ },
+ "SM_FlowerEmpodium_5": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_empodium"
+ },
+ "SM_FlowerGazania_1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_gazania"
+ },
+ "SM_FlowerGazania_2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_gazania"
+ },
+ "SM_FlowerGazania_3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_gazania"
+ },
+ "SM_FlowerGazania_4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_gazania"
+ },
+ "SM_FlowerGazania_5": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_gazania"
+ },
+ "SM_FlowerGazania_6": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_gazania"
+ },
+ "SM_FlowerUrsinia_1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_ursinia"
+ },
+ "SM_FlowerUrsinia_2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_ursinia"
+ },
+ "SM_FlowerUrsinia_3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_ursinia"
+ },
+ "SM_FlowerUrsinia_4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_ursinia"
+ },
+ "SM_FlowerUrsinia_5": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "flower_ursinia"
+ },
+ "SM_Mountainside": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "mountainside"
+ },
+ "SM_QuiverTree2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "quiver_tree_02"
+ },
+ "SM_RockFace2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "complex",
+  "src": "rock_face_02"
+ },
+ "SM_ShrubSorrel1_1": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "shrub_sorrel_01"
+ },
+ "SM_ShrubSorrel1_2": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "shrub_sorrel_01"
+ },
+ "SM_ShrubSorrel1_3": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "shrub_sorrel_01"
+ },
+ "SM_ShrubSorrel1_4": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "shrub_sorrel_01"
+ },
+ "SM_ShrubSorrel1_5": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "shrub_sorrel_01"
+ },
+ "SM_ShrubSorrel1_6": {
+  "folder": "/Game/Meshes/Nature",
+  "nanite": true,
+  "collision": "none",
+  "src": "shrub_sorrel_01"
  }
 }

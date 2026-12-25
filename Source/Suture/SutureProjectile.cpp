@@ -18,11 +18,12 @@ ASutureProjectile::ASutureProjectile()
 	SetNetUpdateFrequency(10.f);
 	InitialLifeSpan = 6.f;
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>("Mesh");
-	RootComponent = Mesh;
+	RootComponent = CreateDefaultSubobject<USceneComponent>("Root");
+	Mesh->SetupAttachment(RootComponent);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->SetCastShadow(false);
 	Light = CreateDefaultSubobject<UPointLightComponent>("Light");
-	Light->SetupAttachment(Mesh);
+	Light->SetupAttachment(RootComponent);
 	Light->SetCastShadows(false);
 	Light->SetIntensityUnits(ELightUnits::Candelas);
 	Light->SetIntensity(5.f);
@@ -61,18 +62,7 @@ void ASutureProjectile::BeginPlay()
 	Super::BeginPlay();
 	const FSutureAttackRow* Row = USutureData::Get(this)->Attack(AttackId);
 	if (!Row || !FApp::CanEverRender()) return;
-	UStaticMesh* Bolt = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/FX/SM_Bolt.SM_Bolt"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-	Mesh->SetStaticMesh(Bolt ? Bolt : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/FX/M_FX.M_FX"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-	if (Base)
-	{
-		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(Base, this);
-		Mat->SetVectorParameterValue("Color", Row->Color);
-		Mesh->SetMaterial(0, Mat);
-	}
-	const float Size = FMath::Max(Row->Radius, 8.f) / 50.f;
-	const float Stretch = FMath::Clamp(Row->Speed / 1200.f, 1.f, 5.f);
-	SetActorScale3D(FVector(Size * Stretch, Size, Size));
+	FSutureSpell::Body(this, Mesh, AttackId, *Row);
 	Light->SetLightColor(Row->Color);
 }
 
@@ -126,12 +116,15 @@ void ASutureProjectile::Tick(float Dt)
 		}
 	}
 	Travelled += FVector::Dist(From, End);
+	Age += Dt;
+	Mesh->AddLocalRotation(FRotator(0.f, 0.f, 540.f * Dt));
+	FSutureSpell::Fly(this, AttackId, *Row, From, End, Age);
 	SetActorLocationAndRotation(End, Rot);
 	if (bWall)
 	{
 		if (HasAuthority()) Destroy();
 		else SetActorHiddenInGame(true);
-		USutureFxLib::Burst(this, ESutureFx::Hit, End, Row->Color, 0.6f);
+		FSutureSpell::Hit(this, AttackId, *Row, End, -Wall.ImpactNormal, 0.f);
 		SetActorTickEnabled(false);
 	}
 }
@@ -176,12 +169,12 @@ void ASutureArea::Tick(float Dt)
 	if (!bShown)
 	{
 		bShown = true;
-		if (Delay > 0.05f) USutureFxLib::Burst(this, ESutureFx::Telegraph, GetActorLocation(), Row->Color, Row->Radius / 100.f, FRotator::ZeroRotator, Delay);
+		if (Delay > 0.05f) FSutureSpell::Warn(this, AttackId, *Row, GetActorLocation(), Delay);
 	}
 	Age += Dt;
 	if (Age < Delay) return;
 	bDone = true;
-	USutureFxLib::Burst(this, ESutureFx::Explosion, GetActorLocation(), Row->Color, Row->Radius / 100.f);
+	FSutureSpell::Blast(this, AttackId, *Row, GetActorLocation());
 	if (HasAuthority())
 	{
 		if (Caster) Caster->StrikeCircle(GetActorLocation(), *Row, Damage);

@@ -158,5 +158,40 @@
   "folder": "/Game/Meshes/World",
   "nanite": true,
   "collision": "none"
+ },
+ "SM_LogSeat": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Windmill": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Signpost": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_BeaconFire": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_StandingStone": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Garden": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_CrowBody": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
  }
 }

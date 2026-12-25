@@ -33,5 +33,15 @@
   "folder": "/Game/Meshes/World",
   "nanite": true,
   "collision": "complex"
+ },
+ "SM_Inn": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Valve": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
  }
 }

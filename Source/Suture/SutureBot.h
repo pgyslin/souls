@@ -5,6 +5,7 @@
 #include "SutureBot.generated.h"
 
 class ASutureCharacter;
+class ASutureEnemy;
 class ASuturePlayer;
 
 /**
@@ -37,6 +38,10 @@ private:
  * -SutureBotSkill=0..1    chance to react to an incoming blow
  * -SutureRecord=S         write the first S seconds of sound to Saved/BouncedWavFiles
  * -SutureCams=file        one "name x y z pitch yaw fov" per line: takes a clean picture from each, then quits
+ * -SutureShow=A,B,C       plays every attack of these classes on targets that stand still, and takes pictures of each
+ *                         one from the side; add -UseFixedTimeStep -FPS=30 so that the pictures fall at exact times
+ * -SutureShowView=1       same, through the camera of the player
+ * -SutureGallery=A,B      three pictures of each of these enemies: front, back and first attack
  */
 UCLASS()
 class SUTURE_API USutureBot : public UActorComponent
@@ -50,6 +55,9 @@ public:
 
 private:
 	bool TakePictures(float Dt);
+	/** Demonstrates the attacks listed by -SutureShow. */
+	bool Show(float Dt);
+	bool Gallery(float Dt);
 	void Fight(ASuturePlayer* P, ASutureCharacter* Enemy, float Dt);
 	void Explore(ASuturePlayer* P, float Dt);
 	void Walk(ASuturePlayer* P, const FVector& To, float Dt);
@@ -91,6 +99,15 @@ private:
 	int32 Cam = -1;
 	float CamTime = 0.f;
 	UPROPERTY() TObjectPtr<class ACameraActor> Camera;
+	TArray<FString> ShowList;
+	TArray<FString> GalleryList;
+	TArray<TWeakObjectPtr<ASutureEnemy>> ShowTargets;
+	FVector ShowAt = FVector::ZeroVector;
+	int32 ShowClass = 0;
+	int32 ShowAttack = -1;
+	int32 ShowShot = 0;
+	float ShowTime = 0.f;
+	bool bShowOwnView = false;
 	TWeakObjectPtr<ASutureCharacter> LastThreat;
 	TSet<FName> UsedAttacks;
 };

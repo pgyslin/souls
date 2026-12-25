@@ -7,6 +7,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Engine/OverlapResult.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -19,12 +20,12 @@
 static TArray<FString> GScript;
 static int32 GScriptLine = -1;
 
-static TSharedPtr<SWidget> FindText(const TSharedRef<SWidget>& In, const FString& Text)
+static TSharedPtr<SWidget> FindText(const TSharedRef<SWidget>& In, const FString& Text, bool bWhole)
 {
 	if (!In->GetVisibility().IsVisible()) return nullptr;
-	if (In->GetType() == "STextBlock" && StaticCastSharedRef<STextBlock>(In)->GetText().ToString().Contains(Text)) return In;
+	if (In->GetType() == "STextBlock" && (StaticCastSharedRef<STextBlock>(In)->GetText().ToString().Equals(Text, ESearchCase::IgnoreCase) || (!bWhole && StaticCastSharedRef<STextBlock>(In)->GetText().ToString().Contains(Text)))) return In;
 	FChildren* C = In->GetChildren();
-	for (int32 i = C->Num() - 1; i >= 0; --i) if (TSharedPtr<SWidget> W = FindText(C->GetChildAt(i), Text)) return W;
+	for (int32 i = C->Num() - 1; i >= 0; --i) if (TSharedPtr<SWidget> W = FindText(C->GetChildAt(i), Text, bWhole)) return W;
 	return nullptr;
 }
 
@@ -73,10 +74,46 @@ void USutureScript::TickComponent(float Dt, ELevelTick Type, FActorComponentTick
 		PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX, IE_Axis, FCString::Atof(*X), 1));
 		PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseY, IE_Axis, FCString::Atof(*Y), 1));
 	}
+	else if (Cmd == TEXT("tp"))
+	{
+		// tp X Y yaw [Z], in metres. Lands on the ground, or on what is just below Z.
+		TArray<FString> N;
+		Arg.ParseIntoArray(N, TEXT(" "));
+		ASuturePlayer* Me = CastChecked<ASuturePlayerController>(GetOwner())->Body();
+		bOk = Me && N.Num() >= 2;
+		if (bOk)
+		{
+			FVector At(FCString::Atof(*N[0]) * 100.f, FCString::Atof(*N[1]) * 100.f, 0.f);
+			FHitResult Hit;
+			if (GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0, 0, N.Num() > 3 ? FCString::Atof(*N[3]) * 100.f : 20000.f), At - FVector(0, 0, 20000), FCollisionObjectQueryParams(ECC_WorldStatic))) At = Hit.Location;
+			Me->TeleportTo(At + FVector(0, 0, 100), N.Num() > 2 ? FRotator(0.f, FCString::Atof(*N[2]), 0.f) : Me->GetActorRotation(), false, true);
+			if (N.Num() > 2) CastChecked<APlayerController>(GetOwner())->SetControlRotation(FRotator(-8.f, FCString::Atof(*N[2]), 0.f));
+		}
+	}
+	else if (Cmd == TEXT("kill"))
+	{
+		// kill Id: ends the closest enemy of that kind, to test the quests quickly.
+		const ASuturePlayerController* Mine = CastChecked<ASuturePlayerController>(GetOwner());
+		ASutureEnemy* Best = nullptr;
+		for (TActorIterator<ASutureEnemy> It(GetWorld()); It; ++It) if (It->IsAlive() && It->EnemyId == FName(*Arg) && (!Best || It->GetDistanceTo(Mine->GetPawn()) < Best->GetDistanceTo(Mine->GetPawn()))) Best = *It;
+		bOk = Best != nullptr;
+		if (Best) { Best->Health = 0.f; Best->Die(Mine->Body()); }
+	}
+	else if (Cmd == TEXT("around"))
+	{
+		// Names whatever solid touches the player.
+		TArray<FOverlapResult> Hits;
+		const APawn* Body = CastChecked<APlayerController>(GetOwner())->GetPawn();
+		FCollisionQueryParams Q;
+		Q.AddIgnoredActor(Body);
+		if (Body) GetWorld()->OverlapMultiByChannel(Hits, Body->GetActorLocation(), FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(FCString::Atof(*Arg)), Q);
+		for (const FOverlapResult& H : Hits) UE_LOG(LogSuture, Display, TEXT("[AROUND] %s / %s blocks=%d at %s"), *GetNameSafe(H.GetActor()), *GetNameSafe(H.GetComponent()), H.bBlockingHit, H.GetComponent() ? *H.GetComponent()->GetComponentLocation().ToCompactString() : TEXT("-"));
+	}
 	else if (Cmd == TEXT("shot")) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / Arg + TEXT(".png"), true, false);
 	else if (Cmd == TEXT("click"))
 	{
-		TSharedPtr<SWidget> W = FindText(GEngine->GameViewport->GetWindow().ToSharedRef(), Arg);
+		TSharedPtr<SWidget> W = FindText(GEngine->GameViewport->GetWindow().ToSharedRef(), Arg, true);
+		if (!W) W = FindText(GEngine->GameViewport->GetWindow().ToSharedRef(), Arg, false);
 		bOk = W.IsValid();
 		if (W)
 		{
@@ -92,9 +129,9 @@ void USutureScript::TickComponent(float Dt, ELevelTick Type, FActorComponentTick
 	}
 	const ASuturePlayerController* PC = CastChecked<ASuturePlayerController>(GetOwner());
 	const ASuturePlayer* P = PC->Body();
-	UE_LOG(LogSuture, Display, TEXT("[SCRIPT] %s %s | map=%s screen=%d pos=%s yaw=%.0f speed=%.0f action=%d attack=%s stamina=%.0f flasks=%d lock=%d guard=%d"), *Line, bOk ? TEXT("ok") : TEXT("NOT FOUND"), *GetWorld()->GetMapName(), int32(PC->GetScreen()),
+	UE_LOG(LogSuture, Display, TEXT("[SCRIPT] %s %s | map=%s screen=%d pos=%s yaw=%.0f speed=%.0f action=%d attack=%s stamina=%.0f flasks=%d lock=%d guard=%d eye=%s"), *Line, bOk ? TEXT("ok") : TEXT("NOT FOUND"), *GetWorld()->GetMapName(), int32(PC->GetScreen()),
 		P ? *P->GetActorLocation().ToCompactString() : TEXT("-"), PC->GetControlRotation().Yaw, P ? P->GetVelocity().Size2D() : 0.f, P ? int32(P->GetLocalAction().Type) : -1, P ? *P->GetLocalAction().Attack.ToString() : TEXT("-"),
-		P ? P->Stamina : 0.f, P ? P->Flasks : 0, P && P->GetLockTarget(), P && P->bBlocking);
+		P ? P->Stamina : 0.f, P ? P->Flasks : 0, P && P->GetLockTarget(), P && P->bBlocking, *PC->PlayerCameraManager->GetCameraLocation().ToCompactString());
 }
 
 USutureBot::USutureBot() { PrimaryComponentTick.bCanEverTick = true; }
@@ -110,7 +147,10 @@ void USutureBot::BeginPlay()
 	FParse::Value(Cmd, TEXT("SutureRecord="), Record);
 	FParse::Value(Cmd, TEXT("SutureShots="), ShotEvery);
 	FParse::Value(Cmd, TEXT("SutureBotSkill="), Skill);
-	FString File;
+	FString File, List;
+	if (FParse::Value(Cmd, TEXT("SutureShow="), List, false)) List.ParseIntoArray(ShowList, TEXT(","));
+	if (FParse::Value(Cmd, TEXT("SutureGallery="), List, false)) List.ParseIntoArray(GalleryList, TEXT(","));
+	bShowOwnView = FCString::Strstr(Cmd, TEXT("-SutureShowView=1")) != nullptr;
 	if (FParse::Value(Cmd, TEXT("SutureCams="), File) && FApp::CanEverRender()) FFileHelper::LoadFileToStringArray(Cams, *File);
 	Cams.RemoveAll([](const FString& L) { return L.TrimStartAndEnd().IsEmpty(); });
 }
@@ -145,6 +185,116 @@ bool USutureBot::TakePictures(float Dt)
 	return true;
 }
 
+bool USutureBot::Gallery(float Dt)
+{
+	if (GalleryList.IsEmpty()) return false;
+	APlayerController* PC = CastChecked<APlayerController>(GetOwner());
+	if (Age < 7.f || !PC->GetPawn()) return true;
+	if (!Camera)
+	{
+		for (TActorIterator<ASutureArena> It(GetWorld()); It; ++It) if (It->Seal == 1) { ShowAt = It->GetActorLocation(); It->Destroy(); break; }
+		for (TActorIterator<ASutureEnemy> It(GetWorld()); It; ++It) if (FVector::Dist2D(It->GetActorLocation(), ShowAt) < 5000.f) It->Destroy();
+		Camera = GetWorld()->SpawnActor<ACameraActor>();
+		Camera->GetCameraComponent()->bConstrainAspectRatio = false;
+		Camera->GetCameraComponent()->SetFieldOfView(40.f);
+		PC->GetPawn()->TeleportTo(ShowAt + FVector(-1500, 0, 100), FRotator::ZeroRotator, false, true);
+	}
+	if (PC->GetViewTarget() != Camera) PC->SetViewTarget(Camera);
+	ASutureEnemy* E = ShowTargets.IsEmpty() ? nullptr : ShowTargets[0].Get();
+	if (!E)
+	{
+		if (ShowClass >= GalleryList.Num()) { GalleryList.Empty(); UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, true); return true; }
+		E = ASutureEnemy::Spawn(GetWorld(), FName(*GalleryList[ShowClass++]), FTransform(ShowAt), nullptr);
+		if (!E) return true;
+		E->bPassive = true;
+		ShowTargets = { E };
+		ShowTime = 0.f;
+		ShowShot = 0;
+	}
+	ShowTime += Dt;
+	const FSutureEnemyRow* Row = E->GetRow();
+	const FSutureAttackRow* A = Row->Attacks.IsEmpty() ? nullptr : USutureData::Get(this)->Attack(Row->Attacks[0]);
+	const float H = FMath::Max(Row->CapsuleHalfHeight, Row->CapsuleRadius * 1.5f);
+	// Front, back, then the blow of the first attack.
+	const FVector Eye = E->GetActorLocation() + FRotator(0, ShowShot == 1 ? 205.f : 28.f, 0).Vector() * H * 5.6f + FVector(0, 0, H * 0.55f);
+	Camera->SetActorLocationAndRotation(Eye, (E->GetActorLocation() + FVector(0, 0, H * 0.12f) - Eye).Rotation());
+	const float When[] = { 1.6f, 2.1f, 2.3f + (A ? A->Windup : 0.f) };
+	if (A && ShowTime >= 2.25f && ShowTime - Dt < 2.25f) E->StartAction(ESutureActionType::Attack, Row->Attacks[0], 0.f);
+	if (ShowShot < 3 && ShowTime >= When[ShowShot])
+	{
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/foe_%s_%d.png"), *E->EnemyId.ToString(), ShowShot), false, false);
+		++ShowShot;
+	}
+	else if (ShowShot == 3 && ShowTime > When[2] + 0.3f) { E->Destroy(); ShowTargets.Empty(); }
+	return true;
+}
+
+bool USutureBot::Show(float Dt)
+{
+	if (ShowList.IsEmpty()) return false;
+	ASuturePlayerController* PC = CastChecked<ASuturePlayerController>(GetOwner());
+	ASuturePlayer* P = PC->Body();
+	ASuturePlayerState* PS = PC->GetPlayerState<ASuturePlayerState>();
+	if (Age < 7.f || !P || !PS || !PS->bReady) return true;
+	if (!ShowTargets.IsEmpty() && Age < 11.f) return true;
+	static const float At[] = { -0.4f, 0.02f, 0.1f, 0.2f, 0.35f, 0.6f, 0.95f, 1.5f };
+	if (ShowTargets.IsEmpty())
+	{
+		// The stage is the first arena, without its boss.
+		for (TActorIterator<ASutureArena> It(GetWorld()); It; ++It) if (It->Seal == 1) { ShowAt = It->GetActorLocation(); It->Destroy(); break; }
+		for (TActorIterator<ASutureEnemy> It(GetWorld()); It; ++It) if (FVector::Dist2D(It->GetActorLocation(), ShowAt) < 5000.f) It->Destroy();
+		FHitResult Hit;
+		if (GetWorld()->LineTraceSingleByObjectType(Hit, ShowAt + FVector(0, 0, 600), ShowAt - FVector(0, 0, 1500), FCollisionObjectQueryParams(ECC_WorldStatic))) ShowAt = Hit.Location + FVector(0, 0, 98);
+		for (int32 i = 0; i < 3; ++i) if (ASutureEnemy* E = ASutureEnemy::Spawn(GetWorld(), "Soldat", FTransform(FRotator(0, 180, 0), ShowAt + FVector(300, (i - 1) * 190.f, 0)), nullptr)) { E->bPassive = true; ShowTargets.Add(E); }
+		Camera = GetWorld()->SpawnActor<ACameraActor>();
+		Camera->GetCameraComponent()->bConstrainAspectRatio = false;
+		return true;
+	}
+	const FName Class(*ShowList[ShowClass]);
+	const FSutureClassRow* Row = USutureData::Get(this)->Class(Class);
+	if (!Row) { UE_LOG(LogSuture, Error, TEXT("[SHOW] unknown class %s"), *Class.ToString()); ShowList.Empty(); return true; }
+	TArray<FName> Ids = Row->Light;
+	Ids.Append({ Row->Heavy, Row->SkillA, Row->SkillB });
+	ShowTime += Dt;
+	const FSutureAttackRow* A = ShowAttack >= 0 ? USutureData::Get(this)->Attack(Ids[ShowAttack]) : nullptr;
+	const float Since = A ? ShowTime - 0.5f - A->Windup : 0.f;
+	if (!A || Since > 2.2f)
+	{
+		if (++ShowAttack >= Ids.Num())
+		{
+			ShowAttack = -1;
+			if (++ShowClass >= ShowList.Num()) { ShowClass = 0; ShowList.Empty(); Cams.Empty(); UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, true); }
+			return true;
+		}
+		A = USutureData::Get(this)->Attack(Ids[ShowAttack]);
+		ShowTime = 0.f;
+		ShowShot = 0;
+		if (PS->Profile.Class != Class) { PS->Profile.Class = Class; P->ApplyProfile(true); }
+		const bool bFar = A && (A->Type == ESutureAttackType::Projectile || (A->Type == ESutureAttackType::Area && A->Range > 0.f) || A->Lunge > 400.f);
+		P->TeleportTo(ShowAt - FVector(bFar ? 330.f : 0.f, 0, 0), FRotator::ZeroRotator, false, true);
+		P->CooldownEnds.Empty();
+		for (int32 i = 0; i < ShowTargets.Num(); ++i) if (ASutureEnemy* E = ShowTargets[i].Get()) E->TeleportTo(ShowAt + FVector(i == 1 ? 210.f : 250.f, (i - 1) * 170.f, 0), FRotator(0, 180, 0), false, true);
+		PC->SetControlRotation(FRotator(-12, 0, 0));
+		P->SetLockTarget(ShowTargets[1].Get());
+		const FVector Eye = ShowAt + (bFar ? FVector(-330, 640, 230) : FVector(-190, 430, 170));
+		Camera->SetActorLocationAndRotation(Eye, (ShowAt + FVector(bFar ? 0.f : 110.f, 0, 40) - Eye).Rotation());
+		Camera->GetCameraComponent()->SetFieldOfView(80.f);
+		return true;
+	}
+	for (const TWeakObjectPtr<ASutureEnemy>& E : ShowTargets) if (E.IsValid()) E->Health = E->MaxHealth;
+	P->Health = P->MaxHealth * 0.6f;
+	P->Stamina = P->MaxStamina;
+	P->Focus = P->MaxFocus;
+	if (!bShowOwnView && PC->GetViewTarget() != Camera) PC->SetViewTarget(Camera);
+	if (ShowTime >= 0.5f && ShowTime - Dt < 0.5f && !P->StartAttack(Ids[ShowAttack])) UE_LOG(LogSuture, Error, TEXT("[SHOW] %s refused"), *Ids[ShowAttack].ToString());
+	if (ShowShot < UE_ARRAY_COUNT(At) && Since >= FMath::Max(At[ShowShot], ShowShot == 0 ? -0.35f * A->Windup : -1.f))
+	{
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/show%s_%s_%d.png"), bShowOwnView ? TEXT("v") : TEXT(""), *Ids[ShowAttack].ToString(), ShowShot), false, false);
+		++ShowShot;
+	}
+	return true;
+}
+
 ASutureCharacter* USutureBot::FindEnemy(ASuturePlayer* P)
 {
 	ASutureCharacter* Best = nullptr;
@@ -153,7 +303,7 @@ ASutureCharacter* USutureBot::FindEnemy(ASuturePlayer* P)
 	{
 		if (!It->IsAlive() || It->IsHidden()) continue;
 		const bool bBoss = It->GetRow() && It->GetRow()->bBoss;
-		if (It->bDormant || Ignored.Contains(*It)) continue;
+		if (It->bDormant || It->IsHarmless() || Ignored.Contains(*It)) continue;
 		FHitResult Wall;
 		if (!bBoss && *It != Foe && GetWorld()->LineTraceSingleByObjectType(Wall, P->GetAimLocation(), It->GetAimLocation(), FCollisionObjectQueryParams(ECC_WorldStatic))) continue;
 		const float D = FVector::Dist(It->GetActorLocation(), P->GetActorLocation()) * (bBoss ? 0.4f : 1.f);
@@ -341,7 +491,9 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 		if (!bRecording) { bRecording = true; UAudioMixerBlueprintLibrary::StartRecordingOutput(this, Record); }
 		else if ((Record -= Dt) <= 0.f) UAudioMixerBlueprintLibrary::StopRecordingOutput(this, EAudioRecordingExportType::WavFile, USutureGameInstance::Get(this)->SaveSlot, FString());
 	}
-	if (TakePictures(Dt)) return;
+	if (TakePictures(Dt) || Show(Dt) || Gallery(Dt)) return;
+	// Watch the entrance of a boss like everybody else.
+	const bool bWatching = CastChecked<ASuturePlayerController>(GetOwner())->GetScene() != nullptr;
 	ASuturePlayerController* PC = CastChecked<ASuturePlayerController>(GetOwner());
 	ASuturePlayer* P = PC->Body();
 	ASutureGameState* GS = GetWorld()->GetGameState<ASutureGameState>();
@@ -351,7 +503,7 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 	if (ShotEvery > 0.f && Age > NextShot && FApp::CanEverRender())
 	{
 		NextShot = Age + ShotEvery;
-		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/%s_%04d.png"), *USutureGameInstance::Get(this)->SaveSlot, int32(Age)), true, false);
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/%s_%05d.png"), *USutureGameInstance::Get(this)->SaveSlot, int32(Age * 10.f)), true, false);
 	}
 	if (!P || !GS || !PS) return;
 
@@ -424,6 +576,7 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 		if (Age > MaxTime) UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, true);
 		return;
 	}
+	if (bWatching) return;
 	if (!P->IsAlive()) { bWasDead = true; return; }
 	if (P->GetLocalAction().Type == ESutureActionType::Rest) { P->Interact(); return; }
 	if (ASutureCharacter* E = FindEnemy(P)) Fight(P, E, Dt);

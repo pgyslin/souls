@@ -2,7 +2,7 @@
 import unreal, os
 ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 T = unreal.AssetToolsHelpers.get_asset_tools(); L = unreal.EditorAssetLibrary
-for name, row in dict(Attacks="Attack", Locos="Loco", Classes="Class", Enemies="Enemy", Difficulties="Difficulty").items():
+for name, row in dict(Attacks="Attack", Locos="Loco", Classes="Class", Enemies="Enemy", Difficulties="Difficulty", Npcs="Npc", Quests="Quest").items():
     path = f"/Game/Data/DT_{name}"
     dt = L.load_asset(path) if L.does_asset_exist(path) else None
     if not dt:

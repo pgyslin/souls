@@ -10,10 +10,36 @@ JOUER À PLUSIEURS (1 à 4 joueurs)
    ou bien tout le groupe utilise un VPN de jeu et l'hôte donne son adresse dans ce VPN.
 Tout le monde doit avoir la même version du jeu.
 
+PREMIERS PAS
+La partie commence au Seuil. La Passeuse vous explique les commandes, puis vous confie la quête principale.
+Le losange doré de la boussole et le haut à droite de l'écran indiquent toujours la prochaine étape.
+Les points bleus sont les quêtes secondaires : elles donnent des bonus permanents.
+
 RÈGLES
 - Se reposer à une Ancre remplit les fioles, permet de monter de niveau et fait revenir les ennemis.
 - Un joueur mort revient quand le combat est fini. Si tout le groupe meurt, il repart de la dernière Ancre.
 - Les éclats perdus restent sur le lieu de la mort jusqu'à la mort suivante.
-- Trois gardiens portent les sceaux. Les trois sceaux ouvrent la Gueule d'Ouroth.
+- Trois gardiens portent les sceaux. Un voile ferme l'arène de chacun : la quête principale l'ouvre.
+- Les trois sceaux et le fil de la Passeuse ouvrent la Gueule d'Ouroth.
+- Les quêtes avancent pour tout le groupe, quel que soit le joueur qui frappe, ramasse ou parle.
+- L'entrée d'un boss se passe avec Espace ou A. À plusieurs, le combat commence quand tout le monde a passé.
 - La progression de la région appartient à l'hôte. Chacun garde ses personnages et leurs niveaux.
-- Les commandes sont listées dans le menu Pause, page Commandes. Manette acceptée.
+
+COMMANDES
+Menu principal ou Pause, page « Commandes ». Clavier, souris et manette se règlent séparément.
+Choisissez une case, puis appuyez sur la nouvelle touche. Échap ou B annule.
+Si la touche servait déjà, le jeu dit ce que devient l'autre commande. « Valeurs d'origine » remet tout à zéro.
+Touches de départ (clavier français) :
+- ZQSD : se déplacer          - Maj : courir              - Espace : esquiver
+- Clic gauche : attaque légère  - R : attaque lourde        - Clic droit : garde et parade
+- A et C : compétences        - F : fiole                 - Tab : verrouiller une cible
+- E : parler, ramasser        - J : journal de quêtes     - Échap : pause
+
+RÉGLAGES
+Affichage, son, jeu, interface et commandes. Ils sont gardés d'une partie à l'autre.
+Si le jeu saccade : Affichage, qualité « Moyenne » ou « Basse », ou résolution interne plus basse.
+
+CRÉDITS
+Icônes : Lorc, Delapouite, Carl Olsen, DarkZaitzev et Sbed (game-icons.net), licence CC BY 3.0, couleurs adaptées.
+Polices : Cinzel et Alegreya Sans, licence SIL OFL. Matières, rochers et plantes : Poly Haven, CC0.
+La liste complète est dans le menu principal, page « Crédits ».

@@ -16,8 +16,8 @@
 - Musiques, bruitages et narration générés avec ElevenLabs (compte de l'utilisateur) ; voix : Martin Dupont. La musique du menu reprend celle de l'exploration pour limiter les crédits.
 - L'arc se porte dans la main principale ; l'animation est inversée en conséquence.
 - XGEController et les modules MCP sont désactivés pour les compilations et les tests automatiques.
-- L'identité Git est locale au dépôt. Aucun envoi vers un serveur distant.
-- Police des titres : Cinzel (https://github.com/google/fonts, licence SIL OFL, texte dans `Content/UI/Fonts/Cinzel-OFL.txt`). Le texte courant garde Roboto, fournie avec le moteur.
+- L'identité Git est locale au dépôt. Dépôt distant privé sur GitHub ; les versions jouables sont dans ses Releases.
+- Police des titres : Cinzel (https://github.com/google/fonts, licence SIL OFL, texte dans `Content/UI/Fonts/Cinzel-OFL.txt`). Texte courant : Alegreya Sans (même source, même licence).
 - Interface agrandie de 40 % (`ApplicationScale`), pour rester lisible en 1080p.
 - Arbres morts, touffes d'herbe et fougères assemblés par `Tools/blender/flora.py`, à partir des textures CC0 de Poly Haven.
 - Coop : la progression de la région (sceaux, ancres) appartient à l'hôte ; chaque joueur garde son personnage, ses niveaux et ses éclats.
@@ -30,3 +30,19 @@
 - Exposition automatique plus ouverte vers le bas : le ravin d'Ouroth était presque noir.
 - La version Windows livrée est en configuration Development : c'est exactement celle qui a été testée, et ses journaux aident à comprendre un problème chez un ami. `Tools/package.sh Shipping` existe mais n'a pas été testé.
 - L'empaquetage compile à part, car Live Coding dans un éditeur ouvert bloque l'étape intégrée d'Unreal.
+- Chaque classe a ses propres animations, effets et sons d'attaque (`Tools/make_anims.py`, `SutureSpell.cpp`, `Tools/make_audio.py`). Les dégâts et les portées n'ont pas changé.
+- Quêtes : une seule table (`DT_Quests`) pour la quête principale (`bMain`) et les quêtes secondaires. L'hôte possède la progression, tout le groupe la partage.
+- L'arène d'un boss reste voilée tant que l'étape qui l'ouvre n'est pas finie : les informations des habitants sont donc vraiment nécessaires. Les robots de test ignorent les voiles.
+- Sauvegardes d'avant la quête principale : un sceau déjà brisé valide les étapes qui y mènent (`SettleQuests`).
+- Les objets à rapporter tombent à coup sûr et comptent pour tout le groupe : pas de hasard ni de partage à gérer.
+- La présentation d'un boss est jouée par chaque machine (`ASutureBossScene`). Le groupe est invulnérable pendant ce temps ; aux essais suivants, l'entrée est courte.
+- La Fileuse et la Meneuse partagent le squelette de la Matriarche et du Molosse, pour réutiliser leurs animations.
+- « Améliorer la map » a été compris comme : embellir le monde du jeu (terrain, matières, lumière, eau, ciel, végétation). Il n'y a pas de carte à ouvrir.
+- Interface écrite en Slate, sans Widget Blueprint : tout reste dans le code et se compare dans Git. Les fonds, fils et jauges sont des matériaux créés par `Tools/ue_ui.py`.
+- Icônes de game-icons.net (CC BY 3.0) : l'auteur doit être cité, d'où la page Crédits du jeu et `Docs/LISEZMOI.txt`.
+- Touches : les positions physiques servent de valeurs de départ, donc ZQSD en AZERTY et WASD en QWERTY sans réglage.
+- Une touche ne sert qu'à une commande. En cas de conflit, l'ancienne commande garde son autre touche, sinon elle reçoit la touche libérée.
+- Courir et esquiver partagent B à la manette : maintenir pour courir, appuyer pour esquiver.
+- Un changement de fenêtre ou de résolution revient seul après 12 s s'il n'est pas confirmé.
+- Quatre qualités d'image. Chacune fixe aussi la résolution interne (60, 75, 85 et 100 %) ; Haute par défaut.
+- Collision des décors lointains retirée par le profil `NoCollision` : `set_collision_enabled` seul était perdu au chargement, et le ciel devenait solide.

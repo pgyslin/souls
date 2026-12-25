@@ -24,7 +24,7 @@ enum class ESutureAttackType : uint8
 };
 
 UENUM(BlueprintType)
-enum class ESutureActionType : uint8 { None, Attack, Dodge, Stagger, GuardBreak, Heal, Rest, Death };
+enum class ESutureActionType : uint8 { None, Attack, Dodge, Stagger, GuardBreak, Heal, Rest, Death, Taunt };
 
 UENUM(BlueprintType)
 enum class ESutureAttribute : uint8 { Vitality, Endurance, Power, Will };
@@ -73,6 +73,10 @@ struct FSutureAttackRow : public FTableRowBase
 	UPROPERTY(EditAnywhere) float MaxRange = 260.f;
 	UPROPERTY(EditAnywhere) float Weight = 1.f;
 	UPROPERTY(EditAnywhere) FName SummonId;
+	/** Look of the attack, see FSutureSpell. */
+	UPROPERTY(EditAnywhere) FName Style;
+	/** Name of the row, filled when the table is loaded. */
+	FName Id;
 
 	float TotalTime() const { return Windup + Active + Recovery; }
 };
@@ -169,6 +173,10 @@ struct FSutureEnemyRow : public FTableRowBase
 	UPROPERTY(EditAnywhere) int32 Seal = 0;
 	UPROPERTY(EditAnywhere) FString Title;
 	UPROPERTY(EditAnywhere) FLinearColor Color = FLinearColor(1.f, 0.2f, 0.1f);
+	/** Played once when a boss notices the party. The boss cannot be hurt meanwhile. */
+	UPROPERTY(EditAnywhere) TSoftObjectPtr<UAnimSequence> Intro;
+	/** Wild beasts run from players instead of fighting. */
+	UPROPERTY(EditAnywhere) bool bFlees = false;
 };
 
 USTRUCT(BlueprintType)
@@ -186,6 +194,82 @@ struct FSutureDifficultyRow : public FTableRowBase
 	UPROPERTY(EditAnywhere) float DamagePerPlayer = 0.06f;
 	UPROPERTY(EditAnywhere) float PoisePerPlayer = 0.35f;
 };
+
+/** Somebody to talk to. */
+USTRUCT(BlueprintType)
+struct FSutureNpcRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere) FString DisplayName;
+	UPROPERTY(EditAnywhere) TSoftObjectPtr<USkeletalMesh> Mesh;
+	UPROPERTY(EditAnywhere) TSoftObjectPtr<UStaticMesh> Weapon;
+	UPROPERTY(EditAnywhere) TSoftObjectPtr<UAnimSequence> Anim;
+	/** Said when this person has no quest to give or to close. */
+	UPROPERTY(EditAnywhere) TArray<FString> Lines;
+};
+
+UENUM(BlueprintType)
+enum class ESutureQuestType : uint8 { Kill, Find, Collect, Talk };
+
+/** A quest. The host owns its progress, and the whole party shares it. */
+USTRUCT(BlueprintType)
+struct FSutureQuestRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere) FString DisplayName;
+	/** Person who offers the quest. None: it starts by itself after the previous one. */
+	UPROPERTY(EditAnywhere) FName Giver;
+	/** Person who closes the quest, if somebody else than the giver. */
+	UPROPERTY(EditAnywhere) FName Closer;
+	/** Step of the main story, from the Threshold to Ouroth. */
+	UPROPERTY(EditAnywhere) bool bMain = false;
+	/** Quest that must be finished first. */
+	UPROPERTY(EditAnywhere) FName After;
+	UPROPERTY(EditAnywhere) ESutureQuestType Type = ESutureQuestType::Kill;
+	/** Enemy to kill or to take an item from, or kind of object to find. */
+	UPROPERTY(EditAnywhere) FName Target;
+	UPROPERTY(EditAnywhere) int32 Count = 1;
+	UPROPERTY(EditAnywhere) FString Objective;
+	/** Name of the item to bring back. */
+	UPROPERTY(EditAnywhere) FString Item;
+	/** Advice shown under the objective. */
+	UPROPERTY(EditAnywhere) FString Hint;
+	/** Boss whose arena stays veiled until this quest is done. */
+	UPROPERTY(EditAnywhere) FName Opens;
+	UPROPERTY(EditAnywhere) TArray<FString> Offer;
+	UPROPERTY(EditAnywhere) TArray<FString> During;
+	UPROPERTY(EditAnywhere) TArray<FString> Done;
+	UPROPERTY(EditAnywhere) int32 Shards = 0;
+	/** Bit of FSutureProfile::Relics given at the end, or 0. */
+	UPROPERTY(EditAnywhere) int32 Relic = 0;
+	UPROPERTY(EditAnywhere) FString RelicText;
+
+	/** None: the quest closes by itself. */
+	FName End() const { return Closer.IsNone() ? Giver : Closer; }
+};
+
+UENUM()
+enum class ESutureQuestStage : uint8 { None, Active, Ready, Done };
+
+USTRUCT()
+struct FSutureQuestState
+{
+	GENERATED_BODY()
+
+	UPROPERTY() FName Id;
+	UPROPERTY() ESutureQuestStage Stage = ESutureQuestStage::None;
+	UPROPERTY() int32 Count = 0;
+	/** One bit for each object already found. */
+	UPROPERTY() int32 Found = 0;
+};
+
+/** Permanent gifts of the side quests. Values are bits, so that a gift never counts twice. */
+namespace SutureRelic
+{
+	constexpr int32 Life = 1, Strength = 2, Breath = 4, Mind = 8, Flask = 16, All = 31;
+}
 
 /** Settings chosen by the host. They can differ from the preset. */
 USTRUCT(BlueprintType)
@@ -224,6 +308,7 @@ struct FSutureHit
 	bool bParryable = true;
 	bool bRanged = false;
 	FLinearColor Color = FLinearColor::White;
+	FName Attack;
 };
 
 /** Character choice and progress, sent by each client to the host. */
@@ -239,7 +324,9 @@ struct FSutureProfile
 	UPROPERTY() int32 Power = 0;
 	UPROPERTY() int32 Will = 0;
 	UPROPERTY() int32 Shards = 0;
+	UPROPERTY() int32 Relics = 0;
 
+	bool Has(int32 Relic) const { return (Relics & Relic) != 0; }
 	int32 Level() const { return 1 + Vitality + Endurance + Power + Will; }
 	int32 NextCost() const { return FMath::RoundToInt(70.f * FMath::Pow(1.1f, float(Level() - 1))); }
 };

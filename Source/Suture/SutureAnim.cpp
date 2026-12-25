@@ -70,6 +70,15 @@ bool FSutureAnimProxy::Evaluate(FPoseContext& Output)
 	for (const FSutureLayer& Layer : Actions)
 	{
 		if (!Layer.Seq || Layer.Weight <= 0.001f) continue;
+		if (Layer.Seq->IsValidAdditive())
+		{
+			// An additive sequence only holds differences, with bone scales near zero: used as a full pose it makes the body vanish.
+			FPoseContext Delta(Output, true);
+			SutureSample(Layer, Delta);
+			FAnimationPoseData BaseData(Output);
+			FAnimationRuntime::AccumulateAdditivePose(BaseData, FAnimationPoseData(Delta), Layer.Weight, Layer.Seq->GetAdditiveAnimType());
+			continue;
+		}
 		FPoseContext Pose(Output);
 		SutureSample(Layer, Pose);
 		if (Layer.Weight >= 0.999f)
@@ -121,7 +130,16 @@ void USutureAnim::NativeUpdateAnimation(float Dt)
 			Layer.Weight -= Dt * BlendRate;
 		}
 	}
-	if (Actions.Num() > 1 && Actions.Last().Weight >= 1.f) Actions.RemoveAt(0, Actions.Num() - 1);
+	if (Actions.Num() > 1 && bActionActive && Actions.Last().Seq->IsValidAdditive())
+	{
+		// An additive action does not cover the older ones, so they fade out under it.
+		for (int32 i = Actions.Num() - 2; i >= 0; --i)
+		{
+			Actions[i].Weight -= Dt * 6.f;
+			if (Actions[i].Weight <= 0.f) Actions.RemoveAt(i);
+		}
+	}
+	else if (Actions.Num() > 1 && Actions.Last().Weight >= 1.f) Actions.RemoveAt(0, Actions.Num() - 1);
 	Actions.RemoveAll([this](const FSutureLayer& L) { return !bActionActive && L.Weight <= 0.f; });
 
 	// Locomotion.
@@ -142,7 +160,11 @@ void USutureAnim::NativeUpdateAnimation(float Dt)
 	const float IdleLen = L.Idle ? L.Idle->GetPlayLength() : 1.f;
 
 	const bool bFalling = C->GetCharacterMovement() && C->GetCharacterMovement()->IsFalling() && L.Fall;
-	if (bFalling)
+	if (const UAnimSequence* Waiting = C->GetWaitingPose())
+	{
+		Add(Waiting, 0.f, 1.f);
+	}
+	else if (bFalling)
 	{
 		Add(L.Fall, FMath::Fmod(IdleTime, L.Fall->GetPlayLength()), 1.f);
 	}
