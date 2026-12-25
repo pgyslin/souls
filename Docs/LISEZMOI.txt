@@ -1,0 +1,19 @@
+SUTURE
+
+Lancer : Suture.exe (Windows 10 ou 11, 64 bits, carte graphique DirectX 12).
+Au premier lancement, Windows peut demander d'autoriser le jeu sur le réseau : c'est nécessaire pour jouer à plusieurs.
+
+JOUER À PLUSIEURS (1 à 4 joueurs)
+1. L'hôte choisit « Nouvelle partie » ou « Continuer ». Sa partie est aussitôt ouverte aux autres.
+2. Même réseau local : « Rejoindre des amis », puis « Chercher sur le réseau local ».
+3. Par Internet : l'hôte ouvre le port UDP 7777 de sa box vers son PC et donne son adresse IP publique,
+   ou bien tout le groupe utilise un VPN de jeu et l'hôte donne son adresse dans ce VPN.
+Tout le monde doit avoir la même version du jeu.
+
+RÈGLES
+- Se reposer à une Ancre remplit les fioles, permet de monter de niveau et fait revenir les ennemis.
+- Un joueur mort revient quand le combat est fini. Si tout le groupe meurt, il repart de la dernière Ancre.
+- Les éclats perdus restent sur le lieu de la mort jusqu'à la mort suivante.
+- Trois gardiens portent les sceaux. Les trois sceaux ouvrent la Gueule d'Ouroth.
+- La progression de la région appartient à l'hôte. Chacun garde ses personnages et leurs niveaux.
+- Les commandes sont listées dans le menu Pause, page Commandes. Manette acceptée.

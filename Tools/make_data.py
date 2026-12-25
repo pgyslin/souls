@@ -167,11 +167,11 @@ write("DT_Enemies", {
     "Drone": foe("Veilleur", "Drone", "", 70, 20, 18, 150, 300, ["Dron_1"], 38, Loco="Drone", CapsuleRadius=45, CapsuleHalfHeight=92, Aggro=2000, AttackDelay=1.9, Color=ARC),
     "Vharn": foe("Vharn, Chevalier de l'Ancre", "Vharn", "Anchorblade", 1500, 40, 190, 190, 430, ["Vhar_1", "Vhar_2", "Vhar_3", "Vhar_4"], 1100, Title="Il garde une porte qui n'existe plus", Scale=1.55, CapsuleRadius=70, CapsuleHalfHeight=143,
         Aggro=6000, Leash=6000, AttackDelay=1.15, Phase2=arr(["Vhar_5", "Vhar_6"]), Phase2At=.55, bBoss="True", Seal=1, Color=GOLD, TurnRate=200),
-    "Matriarche": foe("La Matriarche des Câbles", "Matriarche", "", 1450, 36, 220, 260, 560, ["Matr_1", "Matr_2", "Matr_3", "Matr_4"], 1500, Title="Elle répare ce qui respire encore", Loco="Spider", CapsuleRadius=150, CapsuleHalfHeight=170,
+    "Matriarche": foe("La Matriarche des Câbles", "Matriarche", "", 1300, 33, 220, 260, 560, ["Matr_1", "Matr_2", "Matr_3", "Matr_4"], 2000, Title="Elle répare ce qui respire encore", Loco="Spider", CapsuleRadius=150, CapsuleHalfHeight=170,
         Aggro=6000, Leash=6000, AttackDelay=1.2, Phase2=arr(["Matr_5", "Matr_6"]), Phase2At=.6, bBoss="True", Seal=2, Color=ARC, TurnRate=170),
-    "Osric": foe("Osric, le Roi Cousu", "Osric", "KingMaul", 1950, 43, 210, 200, 500, ["Osri_1", "Osri_2", "Osri_3"], 1900, Title="Sept rois dans une seule couronne", Scale=1.6, CapsuleRadius=74, CapsuleHalfHeight=147,
+    "Osric": foe("Osric, le Roi Cousu", "Osric", "KingMaul", 1750, 39, 210, 200, 500, ["Osri_1", "Osri_2", "Osri_3"], 2800, Title="Sept rois dans une seule couronne", Scale=1.6, CapsuleRadius=74, CapsuleHalfHeight=147,
         Aggro=6000, Leash=6000, AttackDelay=1.1, Phase2=arr(["Osri_4", "Osri_5", "Osri_6"]), Phase2At=.6, bBoss="True", Seal=3, Color=VOID, TurnRate=220),
-    "Ouroth": foe("Ouroth, le Dévoreur d'Univers", "Ouroth", "", 3600, 48, 320, 220, 520, ["Ouro_1", "Ouro_2", "Ouro_4"], 6000, Title="Tout ce qui fut est en lui", Loco="Ouroth", CapsuleRadius=230, CapsuleHalfHeight=330,
+    "Ouroth": foe("Ouroth, le Dévoreur d'Univers", "Ouroth", "", 2900, 40, 320, 220, 520, ["Ouro_1", "Ouro_2", "Ouro_4"], 6000, Title="Tout ce qui fut est en lui", Loco="Ouroth", CapsuleRadius=230, CapsuleHalfHeight=330,
         Aggro=9000, Leash=9000, AttackDelay=1.2, Phase2=arr(["Ouro_3", "Ouro_6"]), Phase3=arr(["Ouro_5"]), Phase2At=.68, Phase3At=.34, bBoss="True", Seal=4, Color=VOID, TurnRate=130),
 })
 write("DT_Difficulties", {

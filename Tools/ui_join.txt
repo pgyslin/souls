@@ -8,7 +8,12 @@ wait 4
 shot ui_20
 wait .5
 click Rejoindre cette adresse
-wait 12
+wait 14
 state
 shot ui_21
 wait 1
+tap Escape
+wait .6
+click Menu principal
+wait 8
+state

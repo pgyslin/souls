@@ -1,0 +1,28 @@
+wait 4
+tap SpaceBar
+wait 1
+click Difficulté
+wait .5
+click Facile
+wait .5
+tap Down
+tap Down
+tap Down
+wait .2
+tap Right
+tap Right
+tap Right
+tap Down
+tap Right
+tap Down
+tap Left
+wait .3
+shot ui_30
+wait .5
+click Retour
+wait .4
+click Nouvelle partie
+wait .5
+click Commencer
+wait 9
+state

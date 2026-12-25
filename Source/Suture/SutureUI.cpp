@@ -380,7 +380,7 @@ private:
 		TSharedPtr<SSlider> S;
 		TSharedRef<SWidget> W = SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(250)[ Label(Name, 13, Bone) ] ]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(260)[ SAssignNew(S, SSlider).MinValue(Min).MaxValue(Max).StepSize((Max - Min) / 20.f).Value_Lambda([Get]() { return Get(); }).OnValueChanged_Lambda([Set](float V) { Set(V); }).SliderBarColor(Dim).SliderHandleColor(Ember) ] ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(260)[ SAssignNew(S, SSlider).MinValue(Min).MaxValue(Max).StepSize((Max - Min) / 20.f).Value_Lambda([Get]() { return Get(); }).OnValueChanged_Lambda([Set](float V) { Set(V); }).RequiresControllerLock(false).SliderBarColor(Dim).SliderHandleColor(Ember) ] ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16, 0)[ SNew(STextBlock).Font(Body(13)).ColorAndOpacity(Bone).Text_Lambda([Get, Show]() { return FText::FromString(Show(Get())); }) ];
 		if (!First.IsValid()) First = S;
 		return W;
