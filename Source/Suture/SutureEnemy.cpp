@@ -70,7 +70,7 @@ void ASutureEnemy::Setup()
 	Row = USutureData::Get(this)->Enemy(EnemyId);
 	if (!Row) return;
 	GetCapsuleComponent()->SetCapsuleSize(Row->CapsuleRadius, Row->CapsuleHalfHeight);
-	GetMesh()->SetSkeletalMesh(Row->Mesh.LoadSynchronous());
+	GetMesh()->SetSkeletalMesh(LoadBody(Row->Mesh));
 	GetMesh()->SetRelativeScale3D(FVector(Row->Scale));
 	GetMesh()->SetRelativeLocation(FVector(0, 0, -Row->CapsuleHalfHeight));
 	BaseTranslationOffset = FVector(0, 0, -Row->CapsuleHalfHeight);

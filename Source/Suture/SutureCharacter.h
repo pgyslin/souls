@@ -117,6 +117,8 @@ protected:
 	float HitOne(ASutureCharacter* Target, const FSutureAttackRow& Row, float Damage, bool bRanged);
 	float GetActionLength() const;
 	void LoadLoco(FName RowName);
+	/** Loads a body, or the plain mannequin when the asset is missing. */
+	static USkeletalMesh* LoadBody(const TSoftObjectPtr<USkeletalMesh>& Body);
 	void UpdateSpeed();
 	virtual float GetDesiredSpeed() const;
 

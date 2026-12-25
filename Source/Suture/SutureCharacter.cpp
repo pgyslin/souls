@@ -68,6 +68,12 @@ void ASutureCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ASutureCharacter, Action);
 }
 
+USkeletalMesh* ASutureCharacter::LoadBody(const TSoftObjectPtr<USkeletalMesh>& Body)
+{
+	if (USkeletalMesh* Mesh = Body.LoadSynchronous()) return Mesh;
+	return LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+}
+
 void ASutureCharacter::LoadLoco(FName RowName)
 {
 	const FSutureLocoRow* Row = USutureData::Get(this)->Loco(RowName);

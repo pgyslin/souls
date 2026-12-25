@@ -1,0 +1,23 @@
+"""Creates /Game/Anims/<name> from ArtSource/Anims/<set>.json. Usage: ue_import_anims.py set skeleton_path"""
+import unreal, json, sys
+R = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()); L = unreal.EditorAssetLibrary
+T = unreal.AssetToolsHelpers.get_asset_tools()
+which, skel = (sys.argv[1:3] + ["human", "/Game/Characters/Mannequins/Meshes/SK_Mannequin"][len(sys.argv) - 1:])[:2]
+S = unreal.load_asset(skel)
+for name, a in json.load(open(f"{R}ArtSource/Anims/{which}.json")).items():
+    path = f"/Game/Anims/{name}"
+    seq = L.load_asset(path) if L.does_asset_exist(path) else None
+    if not seq:
+        f = unreal.AnimSequenceFactory(); f.set_editor_property("target_skeleton", S)
+        seq = T.create_asset(name, "/Game/Anims", unreal.AnimSequence, f)
+    c = seq.get_editor_property("controller") if hasattr(seq, "controller") else unreal.AnimationLibrary.get_animation_data_controller(seq)
+    c.open_bracket("import", False); c.remove_all_bone_tracks(False)
+    c.set_frame_rate(unreal.FrameRate(a["fps"], 1), False); c.set_number_of_frames(unreal.FrameNumber(a["frames"] - 1), False)
+    bad = 0
+    for b, k in a["bones"].items():
+        c.add_bone_curve(b, False)
+        ok = c.set_bone_track_keys(b, [unreal.Vector(*p) for p in k["p"]], [unreal.Quat(*q) for q in k["q"]], [unreal.Vector(1, 1, 1)] * a["frames"], False)
+        bad += not ok
+    c.close_bracket(False)
+    L.save_asset(path, False)
+    unreal.log(f"@@ {name} {seq.get_play_length():.2f}s bad={bad}")

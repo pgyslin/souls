@@ -79,7 +79,7 @@ void ASuturePlayer::ApplyProfile(bool bRefill)
 	if (LoadedClass != P.Class)
 	{
 		LoadedClass = P.Class;
-		if (USkeletalMesh* M = Row->Mesh.LoadSynchronous()) GetMesh()->SetSkeletalMesh(M);
+		GetMesh()->SetSkeletalMesh(LoadBody(Row->Mesh));
 		WeaponMesh->SetStaticMesh(Row->Weapon.LoadSynchronous());
 		OffhandMesh->SetStaticMesh(Row->Offhand.LoadSynchronous());
 		LoadLoco(Row->Loco);
