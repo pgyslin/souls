@@ -143,12 +143,12 @@ def cls(p, name, desc, weapon, off, hp, st, fo, pw, poise, df, bl, sp, fl, color
     return dict(DisplayName=name, Description=desc, Mesh=SK.format(p), Weapon=W.format(weapon), Offhand=W.format(off) if off else "", Loco=loco, Health=hp, Stamina=st, Focus=fo, Power=pw,
         Poise=poise, Defense=df, Block=bl, MoveSpeed=sp, Flasks=fl, Light=arr([f"{p[:4]}_L{i}" for i in (1, 2, 3)]), Heavy=f"{p[:4]}_H", SkillA=f"{p[:4]}_A", SkillB=f"{p[:4]}_B", bRanged=str(ranged), Color=color)
 write("DT_Classes", {
-    "Chevalier": cls("Chevalier", "Chevalier", "Épée et grand bouclier. Encaisse, pare et protège ses alliés.", "Longsword", "KiteShield", 150, 105, 80, 33, 60, .18, .88, 460, 4, GOLD),
+    "Chevalier": cls("Chevalier", "Chevalier", "Épée et grand bouclier. Encaisse, pare et protège ses alliés.", "Longsword", "KiteShield", 150, 105, 80, 36, 60, .18, .88, 460, 4, GOLD),
     "Guerrier": cls("Guerrier", "Guerrier", "Espadon à deux mains. Lent, mais chaque coup fait plier l'ennemi.", "Greatsword", "", 160, 115, 70, 31, 70, .12, .62, 460, 4, EMBER),
     "Voleur": cls("Voleur", "Voleur", "Deux dagues, des coups rapides et un pas dans l'ombre pour frapper de près.", "Dagger", "DaggerL", 110, 125, 90, 28, 35, .04, .45, 530, 5, POISON),
     "Pisteur": cls("Pisteur", "Pisteur", "Grand arc. Entrave ses proies et couvre le terrain de fer.", "Bow", "", 115, 115, 90, 34, 35, .05, .42, 500, 5, POISON, True),
     "Sorcier": cls("Sorcier", "Sorcier", "Magie stellaire. Fragile, redoutable à distance.", "Staff", "", 100, 100, 140, 34, 30, .03, .4, 470, 5, ARC, True),
-    "Clerc": cls("Clerc", "Clerc", "Masse et foi. Soigne tout le groupe et punit de loin.", "Mace", "RoundShield", 135, 100, 125, 28, 50, .12, .75, 460, 5, GOLD),
+    "Clerc": cls("Clerc", "Clerc", "Masse et foi. Soigne tout le groupe et punit de loin.", "Mace", "RoundShield", 135, 100, 125, 31, 50, .12, .75, 460, 5, GOLD),
     "Gunslinger": cls("Gunslinger", "Gunslinger", "Pistolet à rouages. Chaque tir coûte de l'endurance ; de loin, les balles perdent leur force.", "Revolver", "", 112, 120, 90, 24, 35, .05, .42, 510, 5, EMBER, True, "Pistol"),
     "TisseFaille": cls("TisseFaille", "Tisse-Faille", "Coud l'espace avec sa lame : apparaît sur sa cible et attire les autres.", "RiftBlade", "", 118, 115, 115, 29, 40, .06, .5, 505, 4, VOID),
     "ForgeAme": cls("ForgeAme", "Forge-Âme", "Gantelet à vapeur d'un monde de fonderies. Brise l'équilibre et crache le feu.", "Gauntlet", "", 148, 110, 85, 26, 65, .14, .66, 465, 4, EMBER),
@@ -171,7 +171,7 @@ write("DT_Enemies", {
         Aggro=6000, Leash=6000, AttackDelay=1.2, Phase2=arr(["Matr_5", "Matr_6"]), Phase2At=.6, bBoss="True", Seal=2, Color=ARC, TurnRate=170),
     "Osric": foe("Osric, le Roi Cousu", "Osric", "KingMaul", 1950, 43, 210, 200, 500, ["Osri_1", "Osri_2", "Osri_3"], 1900, Title="Sept rois dans une seule couronne", Scale=1.6, CapsuleRadius=74, CapsuleHalfHeight=147,
         Aggro=6000, Leash=6000, AttackDelay=1.1, Phase2=arr(["Osri_4", "Osri_5", "Osri_6"]), Phase2At=.6, bBoss="True", Seal=3, Color=VOID, TurnRate=220),
-    "Ouroth": foe("Ouroth, le Dévoreur d'Univers", "Ouroth", "", 3000, 46, 320, 220, 520, ["Ouro_1", "Ouro_2", "Ouro_4"], 6000, Title="Tout ce qui fut est en lui", Loco="Ouroth", CapsuleRadius=230, CapsuleHalfHeight=330,
+    "Ouroth": foe("Ouroth, le Dévoreur d'Univers", "Ouroth", "", 4100, 52, 320, 220, 520, ["Ouro_1", "Ouro_2", "Ouro_4"], 6000, Title="Tout ce qui fut est en lui", Loco="Ouroth", CapsuleRadius=230, CapsuleHalfHeight=330,
         Aggro=9000, Leash=9000, AttackDelay=1.2, Phase2=arr(["Ouro_3", "Ouro_6"]), Phase3=arr(["Ouro_5"]), Phase2At=.68, Phase3At=.34, bBoss="True", Seal=4, Color=VOID, TurnRate=130),
 })
 write("DT_Difficulties", {

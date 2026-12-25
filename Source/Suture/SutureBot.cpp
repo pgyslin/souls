@@ -13,6 +13,89 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/Text/STextBlock.h"
+
+static TArray<FString> GScript;
+static int32 GScriptLine = -1;
+
+static TSharedPtr<SWidget> FindText(const TSharedRef<SWidget>& In, const FString& Text)
+{
+	if (!In->GetVisibility().IsVisible()) return nullptr;
+	if (In->GetType() == "STextBlock" && StaticCastSharedRef<STextBlock>(In)->GetText().ToString().Contains(Text)) return In;
+	FChildren* C = In->GetChildren();
+	for (int32 i = C->Num() - 1; i >= 0; --i) if (TSharedPtr<SWidget> W = FindText(C->GetChildAt(i), Text)) return W;
+	return nullptr;
+}
+
+static void SendKey(const FKey& Key, bool bDown)
+{
+	FSlateApplication& S = FSlateApplication::Get();
+	const FVector2D At = GEngine->GameViewport->GetWindow()->GetPositionInScreen() + GEngine->GameViewport->GetWindow()->GetSizeInScreen() * 0.5f;
+	if (Key.IsMouseButton())
+	{
+		const FPointerEvent E(0, 0, At, At, TSet<FKey>{ Key }, Key, 0.f, FModifierKeysState());
+		if (bDown) S.ProcessMouseButtonDownEvent(nullptr, E); else S.ProcessMouseButtonUpEvent(E);
+		return;
+	}
+	const uint32* Code = nullptr; const uint32* Char = nullptr;
+	FInputKeyManager::Get().GetCodesFromKey(Key, Code, Char);
+	const FKeyEvent E(Key, FModifierKeysState(), 0, false, Char ? *Char : 0, Code ? *Code : 0);
+	if (bDown) S.ProcessKeyDownEvent(E); else S.ProcessKeyUpEvent(E);
+}
+
+void USutureScript::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)
+{
+	Super::TickComponent(Dt, Type, Fn);
+	if (GScriptLine < 0)
+	{
+		FString File;
+		FParse::Value(FCommandLine::Get(), TEXT("SutureScript="), File);
+		FFileHelper::LoadFileToStringArray(GScript, *File);
+		GScriptLine = 0;
+	}
+	if ((Wait -= Dt) > 0.f) return;
+	Wait = 0.05f;
+	if (GScriptLine >= GScript.Num()) { UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetOwner()), EQuitPreference::Quit, true); return; }
+	const FString Line = GScript[GScriptLine++].TrimStartAndEnd();
+	FString Cmd, Arg;
+	if (!Line.Split(TEXT(" "), &Cmd, &Arg)) Cmd = Line;
+	bool bOk = true;
+	if (Cmd == TEXT("wait")) Wait = FCString::Atof(*Arg);
+	else if (Cmd == TEXT("down")) SendKey(FKey(*Arg), true);
+	else if (Cmd == TEXT("up")) SendKey(FKey(*Arg), false);
+	else if (Cmd == TEXT("tap")) { SendKey(FKey(*Arg), true); GScript.Insert(TEXT("up ") + Arg, GScriptLine); Wait = 0.08f; }
+	else if (Cmd == TEXT("mouse"))
+	{
+		FString X, Y;
+		Arg.Split(TEXT(" "), &X, &Y);
+		APlayerController* PC = CastChecked<APlayerController>(GetOwner());
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX, IE_Axis, FCString::Atof(*X), 1));
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseY, IE_Axis, FCString::Atof(*Y), 1));
+	}
+	else if (Cmd == TEXT("shot")) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / Arg + TEXT(".png"), true, false);
+	else if (Cmd == TEXT("click"))
+	{
+		TSharedPtr<SWidget> W = FindText(GEngine->GameViewport->GetWindow().ToSharedRef(), Arg);
+		bOk = W.IsValid();
+		if (W)
+		{
+			const FGeometry& G = W->GetTickSpaceGeometry();
+			const FVector2D At = FVector2D(G.LocalToAbsolute(G.GetLocalSize() * 0.5f));
+			FSlateApplication& S = FSlateApplication::Get();
+			const FPointerEvent Move(0, 0, At, At - FVector2D(1, 0), TSet<FKey>(), EKeys::Invalid, 0.f, FModifierKeysState());
+			S.ProcessMouseMoveEvent(Move);
+			const FPointerEvent E(0, 0, At, At, TSet<FKey>{ EKeys::LeftMouseButton }, EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+			S.ProcessMouseButtonDownEvent(nullptr, E);
+			S.ProcessMouseButtonUpEvent(E);
+		}
+	}
+	const ASuturePlayerController* PC = CastChecked<ASuturePlayerController>(GetOwner());
+	const ASuturePlayer* P = PC->Body();
+	UE_LOG(LogSuture, Display, TEXT("[SCRIPT] %s %s | map=%s screen=%d pos=%s yaw=%.0f speed=%.0f action=%d attack=%s stamina=%.0f flasks=%d lock=%d guard=%d"), *Line, bOk ? TEXT("ok") : TEXT("NOT FOUND"), *GetWorld()->GetMapName(), int32(PC->GetScreen()),
+		P ? *P->GetActorLocation().ToCompactString() : TEXT("-"), PC->GetControlRotation().Yaw, P ? P->GetVelocity().Size2D() : 0.f, P ? int32(P->GetLocalAction().Type) : -1, P ? *P->GetLocalAction().Attack.ToString() : TEXT("-"),
+		P ? P->Stamina : 0.f, P ? P->Flasks : 0, P && P->GetLockTarget(), P && P->bBlocking);
+}
 
 USutureBot::USutureBot() { PrimaryComponentTick.bCanEverTick = true; }
 

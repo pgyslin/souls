@@ -62,6 +62,7 @@ public:
 	/** World progress of games hosted on this machine. */
 	UPROPERTY() int32 Seals = 0;
 	UPROPERTY() FName Anchor;
+	UPROPERTY() TArray<FName> LitAnchors;
 	UPROPERTY() bool bIntroSeen = false;
 	UPROPERTY() float MasterVolume = 0.8f;
 	UPROPERTY() float MusicVolume = 0.6f;

@@ -18,6 +18,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "OnlineSessionSettings.h"
@@ -138,7 +139,7 @@ void USutureGameInstance::ApplySettings()
 void USutureGameInstance::Host(bool bNewWorld)
 {
 	LastError.Reset();
-	if (bNewWorld) { Save->Seals = 0; Save->Anchor = NAME_None; }
+	if (bNewWorld) { Save->Seals = 0; Save->Anchor = "Lande"; Save->LitAnchors.Reset(); }
 	Store();
 	FString Map = TEXT("ValCousu");
 	FParse::Value(FCommandLine::Get(), TEXT("SutureMap="), Map);
@@ -275,6 +276,7 @@ void ASutureGameMode::StartPlay()
 	for (TActorIterator<ASutureAnchor> It(GetWorld()); It; ++It)
 	{
 		if (It->AnchorId == Save->Anchor) GS->LastAnchor = *It;
+		if (Save->LitAnchors.Contains(It->AnchorId)) It->bLit = true;
 		if (It->AnchorId == "Lande") First = *It;
 		if (!First) First = *It;
 	}
@@ -460,6 +462,7 @@ void ASutureGameMode::RestAt(ASutureAnchor* Anchor, ASuturePlayer* Player)
 	GS->LastAnchor = Anchor;
 	USutureGameInstance* GI = USutureGameInstance::Get(this);
 	GI->Save->Anchor = Anchor->AnchorId;
+	GI->Save->LitAnchors.AddUnique(Anchor->AnchorId);
 	GI->Store();
 	ResetWorld();
 	for (TActorIterator<ASuturePlayer> It(GetWorld()); It; ++It) if (It->IsAlive()) It->ApplyProfile(true);
@@ -551,6 +554,7 @@ void ASuturePlayerController::BeginPlay()
 	PlayerCameraManager->ViewPitchMax = 55.f;
 
 	const bool bMenu = GetWorld()->GetMapName().EndsWith(TEXT("Menu"));
+	if (FCString::Strstr(FCommandLine::Get(), TEXT("-SutureScript="))) { USutureScript* S = NewObject<USutureScript>(this); S->RegisterComponent(); }
 	if (!bMenu)
 	{
 		if (GetWorld()->GetGameViewport() && FApp::CanEverRender())
@@ -723,6 +727,8 @@ void ASuturePlayerController::PlayerTick(float Dt)
 {
 	Super::PlayerTick(Dt);
 	HurtFlash = FMath::Max(0.f, HurtFlash - Dt * 1.6f);
+	// An open screen always holds the keyboard and gamepad focus, even after switching windows or clicking beside it.
+	if (ScreenWidget.IsValid() && !ScreenWidget->HasAnyUserFocusOrFocusedDescendants()) FSlateApplication::Get().SetAllUserFocus(ScreenWidget, EFocusCause::SetDirectly);
 	const bool bMenu = GetWorld()->GetMapName().EndsWith(TEXT("Menu"));
 	if (!bJoined && !bMenu && PlayerState)
 	{
@@ -811,6 +817,8 @@ void ASuturePlayerController::OpenScreen(ESutureScreen New)
 	Mode.SetHideCursorDuringCapture(false);
 	SetInputMode(Mode);
 	bShowMouseCursor = New != ESutureScreen::Cinematic;
+	// The game view keeps the mouse otherwise, and the first click on a button would be lost.
+	FSlateApplication::Get().ReleaseAllPointerCapture();
 }
 
 void ASuturePlayerController::CloseScreen()

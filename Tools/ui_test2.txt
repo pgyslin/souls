@@ -1,0 +1,51 @@
+wait 4
+click Nouvelle partie
+wait .5
+click Commencer
+wait 9
+state
+tap LeftMouseButton
+wait 1.5
+tap Escape
+wait .7
+click Reprendre
+wait .5
+state
+tap Escape
+wait .5
+click Commandes
+wait .5
+shot ui_03
+tap Escape
+wait .5
+state
+tap Escape
+wait .5
+state
+tap Gamepad_Special_Right
+wait .5
+state
+tap Gamepad_FaceButton_Bottom
+wait .5
+state
+tap Escape
+wait .5
+click Menu principal
+wait 8
+state
+shot ui_04
+wait 1
+click Continuer
+wait 9
+state
+down S
+wait .8
+up S
+tap E
+wait 2
+state
+shot ui_05
+wait 1
+tap Escape
+wait 1
+state

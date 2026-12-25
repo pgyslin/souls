@@ -8,6 +8,25 @@ class ASutureCharacter;
 class ASuturePlayer;
 
 /**
+ * Clicks and types like a person, to test the menus and the key bindings.
+ * -SutureScript=file, one command per line:
+ *   wait S | click text on a button | down Key | up Key | tap Key | mouse X Y | shot name | state
+ * The script goes on after a change of map.
+ */
+UCLASS()
+class SUTURE_API USutureScript : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	USutureScript() { PrimaryComponentTick.bCanEverTick = true; }
+	virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
+
+private:
+	float Wait = 1.5f;
+};
+
+/**
  * Plays the game through the same input functions as a person, for automated tests.
  * -SutureBot              enable
  * -SutureBotBoss=N        the host moves the party to boss arena N at the start

@@ -1,0 +1,17 @@
+wait 4
+click Continuer
+wait 9
+tap E
+wait 2
+state
+shot ui_10
+wait .5
+tap Gamepad_DPad_Down
+wait .3
+click Puissance
+wait .7
+shot ui_11
+wait .5
+click Se lever
+wait 1.5
+state

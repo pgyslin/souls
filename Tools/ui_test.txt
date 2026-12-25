@@ -1,0 +1,92 @@
+wait 4
+tap SpaceBar
+wait 1
+shot ui_00
+click Réglages
+wait .5
+click Axe vertical
+click Retour
+wait .5
+click Nouvelle partie
+wait .6
+click Voleur
+wait .5
+shot ui_01
+click Commencer
+wait 9
+state
+down Z
+wait 1.5
+state
+up Z
+wait .5
+mouse 300 0
+wait .3
+state
+tap LeftMouseButton
+wait .12
+state
+wait 1.2
+tap R
+wait .12
+state
+wait 1.5
+tap SpaceBar
+wait .12
+state
+wait 1
+down RightMouseButton
+wait .3
+state
+up RightMouseButton
+tap A
+wait .12
+state
+wait 1.2
+tap C
+wait .12
+state
+wait 1.5
+tap F
+wait .15
+state
+wait 2
+down LeftShift
+down Z
+wait 1
+state
+up Z
+up LeftShift
+wait .5
+down Gamepad_RightShoulder
+wait .1
+up Gamepad_RightShoulder
+state
+wait 1
+tap Escape
+wait .7
+state
+shot ui_02
+click Reprendre
+wait .5
+state
+tap Escape
+wait .5
+click Commandes
+wait .5
+shot ui_03
+tap Escape
+wait .5
+state
+tap Escape
+wait .5
+click Menu
+wait 8
+state
+shot ui_04
+wait 1
+click Continuer
+wait 9
+state
+shot ui_05
+wait 1
