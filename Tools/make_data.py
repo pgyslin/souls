@@ -143,17 +143,17 @@ def cls(p, name, desc, weapon, off, hp, st, fo, pw, poise, df, bl, sp, fl, color
     return dict(DisplayName=name, Description=desc, Mesh=SK.format(p), Weapon=W.format(weapon), Offhand=W.format(off) if off else "", Loco=loco, Health=hp, Stamina=st, Focus=fo, Power=pw,
         Poise=poise, Defense=df, Block=bl, MoveSpeed=sp, Flasks=fl, Light=arr([f"{p[:4]}_L{i}" for i in (1, 2, 3)]), Heavy=f"{p[:4]}_H", SkillA=f"{p[:4]}_A", SkillB=f"{p[:4]}_B", bRanged=str(ranged), Color=color)
 write("DT_Classes", {
-    "Chevalier": cls("Chevalier", "Chevalier", "Épée et grand bouclier. Encaisse, pare et protège ses alliés.", "Longsword", "KiteShield", 150, 105, 80, 30, 60, .18, .88, 460, 4, GOLD),
+    "Chevalier": cls("Chevalier", "Chevalier", "Épée et grand bouclier. Encaisse, pare et protège ses alliés.", "Longsword", "KiteShield", 150, 105, 80, 33, 60, .18, .88, 460, 4, GOLD),
     "Guerrier": cls("Guerrier", "Guerrier", "Espadon à deux mains. Lent, mais chaque coup fait plier l'ennemi.", "Greatsword", "", 160, 115, 70, 31, 70, .12, .62, 460, 4, EMBER),
     "Voleur": cls("Voleur", "Voleur", "Deux dagues, des coups rapides et un pas dans l'ombre pour frapper de près.", "Dagger", "DaggerL", 110, 125, 90, 28, 35, .04, .45, 530, 5, POISON),
-    "Pisteur": cls("Pisteur", "Pisteur", "Grand arc. Entrave ses proies et couvre le terrain de fer.", "Bow", "", 115, 115, 90, 30, 35, .05, .42, 500, 5, POISON, True),
-    "Sorcier": cls("Sorcier", "Sorcier", "Magie stellaire. Fragile, redoutable à distance.", "Staff", "", 100, 100, 140, 30, 30, .03, .4, 470, 5, ARC, True),
+    "Pisteur": cls("Pisteur", "Pisteur", "Grand arc. Entrave ses proies et couvre le terrain de fer.", "Bow", "", 115, 115, 90, 34, 35, .05, .42, 500, 5, POISON, True),
+    "Sorcier": cls("Sorcier", "Sorcier", "Magie stellaire. Fragile, redoutable à distance.", "Staff", "", 100, 100, 140, 34, 30, .03, .4, 470, 5, ARC, True),
     "Clerc": cls("Clerc", "Clerc", "Masse et foi. Soigne tout le groupe et punit de loin.", "Mace", "RoundShield", 135, 100, 125, 28, 50, .12, .75, 460, 5, GOLD),
-    "Gunslinger": cls("Gunslinger", "Gunslinger", "Pistolet à rouages. Chaque tir coûte de l'endurance ; de loin, les balles perdent leur force.", "Revolver", "", 112, 120, 90, 30, 35, .05, .42, 510, 5, EMBER, True, "Pistol"),
+    "Gunslinger": cls("Gunslinger", "Gunslinger", "Pistolet à rouages. Chaque tir coûte de l'endurance ; de loin, les balles perdent leur force.", "Revolver", "", 112, 120, 90, 24, 35, .05, .42, 510, 5, EMBER, True, "Pistol"),
     "TisseFaille": cls("TisseFaille", "Tisse-Faille", "Coud l'espace avec sa lame : apparaît sur sa cible et attire les autres.", "RiftBlade", "", 118, 115, 115, 29, 40, .06, .5, 505, 4, VOID),
-    "ForgeAme": cls("ForgeAme", "Forge-Âme", "Gantelet à vapeur d'un monde de fonderies. Brise l'équilibre et crache le feu.", "Gauntlet", "", 148, 110, 85, 30, 65, .14, .66, 465, 4, EMBER),
-    "Moissonneur": cls("Moissonneur", "Moissonneur d'Échos", "Longue faux. Vole la vie et rappelle les voix des mondes morts.", "Scythe", "", 118, 110, 105, 29, 42, .05, .5, 480, 3, BLOOD),
-    "Chronarque": cls("Chronarque", "Chronarque", "Lame d'horloger. Ralentit l'ennemi et vole ses secondes.", "ClockBlade", "", 122, 112, 115, 29, 42, .07, .55, 490, 4, TIME),
+    "ForgeAme": cls("ForgeAme", "Forge-Âme", "Gantelet à vapeur d'un monde de fonderies. Brise l'équilibre et crache le feu.", "Gauntlet", "", 148, 110, 85, 26, 65, .14, .66, 465, 4, EMBER),
+    "Moissonneur": cls("Moissonneur", "Moissonneur d'Échos", "Longue faux. Vole la vie et rappelle les voix des mondes morts.", "Scythe", "", 118, 110, 105, 31, 42, .05, .5, 480, 3, BLOOD),
+    "Chronarque": cls("Chronarque", "Chronarque", "Lame d'horloger. Ralentit l'ennemi et vole ses secondes.", "ClockBlade", "", 122, 112, 115, 33, 42, .07, .55, 490, 4, TIME),
 })
 
 def foe(name, mesh, weapon, hp, pw, poise, walk, run, attacks, shards, **k):
@@ -177,6 +177,6 @@ write("DT_Enemies", {
 write("DT_Difficulties", {
     "Facile": dict(DisplayName="Facile", EnemyDamage=.55, EnemyHealth=.7, ParryWindow=.32, HealthPerPlayer=.55, DamagePerPlayer=.04, PoisePerPlayer=.3),
     "Normal": dict(DisplayName="Normal", EnemyDamage=.8, EnemyHealth=.87, ParryWindow=.24, HealthPerPlayer=.62, DamagePerPlayer=.05, PoisePerPlayer=.35),
-    "Dur": dict(DisplayName="Dur", EnemyDamage=1.08, EnemyHealth=1.0, ParryWindow=.17, HealthPerPlayer=.7, DamagePerPlayer=.07, PoisePerPlayer=.4),
+    "Dur": dict(DisplayName="Dur", EnemyDamage=1.3, EnemyHealth=1.1, ParryWindow=.17, HealthPerPlayer=.7, DamagePerPlayer=.07, PoisePerPlayer=.4),
 })
 print("attacks", len(at))

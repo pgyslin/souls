@@ -45,7 +45,7 @@ namespace SutureUI
 		static FButtonStyle S = []()
 		{
 			FButtonStyle B;
-			B.SetNormal(FSlateColorBrush(FLinearColor(0.02f, 0.018f, 0.02f, 0.72f)));
+			B.SetNormal(FSlateColorBrush(FLinearColor(0.045f, 0.038f, 0.034f, 0.85f)));
 			B.SetHovered(FSlateColorBrush(FLinearColor(0.23f, 0.10f, 0.03f, 0.92f)));
 			B.SetPressed(FSlateColorBrush(FLinearColor(0.42f, 0.19f, 0.05f, 1.f)));
 			B.SetDisabled(FSlateColorBrush(FLinearColor(0.02f, 0.02f, 0.02f, 0.35f)));
@@ -354,13 +354,13 @@ private:
 	}
 	void Refocus() { if (First.IsValid()) FSlateApplication::Get().SetAllUserFocus(First, EFocusCause::SetDirectly); }
 
-	TSharedRef<SWidget> Btn(const FString& Label, TFunction<void()> Fn, TAttribute<bool> Enabled = true)
+	TSharedRef<SWidget> Btn(const FString& Label, TFunction<void()> Fn, TAttribute<bool> Enabled = true, bool bSmall = false)
 	{
 		TSharedPtr<SButton> B;
-		TSharedRef<SWidget> W = SNew(SBox).MinDesiredWidth(360).Padding(0, 3)
+		TSharedRef<SWidget> W = SNew(SBox).MinDesiredWidth(bSmall ? 320 : 360).Padding(0, bSmall ? 1 : 3)
 		[
-			SAssignNew(B, SButton).ButtonStyle(&Button()).IsEnabled(Enabled).OnClicked_Lambda([Fn]() { Fn(); return FReply::Handled(); })
-			[ SNew(STextBlock).Text(FText::FromString(Label)).Font(Title(17)).ColorAndOpacity(Bone) ]
+			SAssignNew(B, SButton).ButtonStyle(&Button()).ContentPadding(bSmall ? FMargin(0, -3) : FMargin(0)).IsEnabled(Enabled).OnClicked_Lambda([Fn]() { Fn(); return FReply::Handled(); })
+			[ SNew(STextBlock).Text(FText::FromString(Label)).Font(Title(bSmall ? 14 : 17)).ColorAndOpacity(Bone) ]
 		];
 		if (!First.IsValid()) First = B;
 		return W;
@@ -433,7 +433,7 @@ private:
 			{
 				GI->Save->LastClass = Id;
 				Go(1, [this, bStart]() { ShowClasses(bStart); });
-			}) ];
+			}, true, true) ];
 		}
 		const FSutureClassRow* R = USutureData::Get(PC.Get())->Class(GI->Save->LastClass);
 		TSharedRef<SVerticalBox> Info = SNew(SVerticalBox);

@@ -101,7 +101,9 @@ private:
 	void CreateLanSession();
 	TSharedPtr<FOnlineSessionSearch> Search;
 	FDelegateHandle SearchHandle;
+public:
 	FString SaveSlot = TEXT("Suture");
+private:
 };
 
 UCLASS()
