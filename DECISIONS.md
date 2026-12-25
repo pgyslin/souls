@@ -24,3 +24,9 @@
 - Difficulté Dur par défaut : dégâts 130 %, vie 110 %, fenêtre de parade 0,17 s. Les trois valeurs se règlent séparément dans le menu.
 - Équilibrage mesuré par des robots de test (`Tools/classes.sh`) : ils donnent un ordre de grandeur, pas le ressenti d'un vrai joueur.
 - L'introduction se lance seule au premier démarrage et reste visible depuis le menu.
+- Sols lisses invisibles sous les places, et capsule autour des Ancres : les personnages se coinçaient dans les détails des modèles.
+- Le son continue quand la fenêtre n'a pas le focus.
+- Coût d'un niveau : 70 × 1,1^(niveau − 1), pour que la progression suive les quatre boss.
+- Exposition automatique plus ouverte vers le bas : le ravin d'Ouroth était presque noir.
+- La version Windows livrée est en configuration Development : c'est exactement celle qui a été testée, et ses journaux aident à comprendre un problème chez un ami. `Tools/package.sh Shipping` existe mais n'a pas été testé.
+- L'empaquetage compile à part, car Live Coding dans un éditeur ouvert bloque l'étape intégrée d'Unreal.

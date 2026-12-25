@@ -1,0 +1,19 @@
+wait 6
+tap SpaceBar
+wait 1
+click Rejoindre des amis
+wait .6
+click Chercher sur le réseau local
+wait 6
+shot ui_20
+wait .5
+click /4)
+wait 14
+state
+shot ui_21
+wait 1
+tap Escape
+wait .6
+click Menu principal
+wait 8
+state
