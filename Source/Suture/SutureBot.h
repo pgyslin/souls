@@ -16,6 +16,7 @@ class ASuturePlayer;
  * -SutureBotTime=S        quit after S seconds
  * -SutureShots=S          take a screenshot every S seconds
  * -SutureBotSkill=0..1    chance to react to an incoming blow
+ * -SutureRecord=S         write the first S seconds of sound to Saved/BouncedWavFiles
  * -SutureCams=file        one "name x y z pitch yaw fov" per line: takes a clean picture from each, then quits
  */
 UCLASS()
@@ -42,6 +43,9 @@ private:
 	float ShotEvery = 0.f;
 	float NextShot = 8.f;
 	float Skill = 0.8f;
+	/** Seconds of sound still to record, for the audio check. */
+	float Record = 0.f;
+	bool bRecording = false;
 	float Age = 0.f;
 	float NextLog = 5.f;
 	float NextAct = 0.f;

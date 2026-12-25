@@ -3,6 +3,7 @@
 #include "SutureGame.h"
 #include "SuturePlayer.h"
 #include "SutureWorld.h"
+#include "AudioMixerBlueprintLibrary.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -23,6 +24,7 @@ void USutureBot::BeginPlay()
 	FParse::Value(Cmd, TEXT("SutureBotLevel="), Levels);
 	FParse::Value(Cmd, TEXT("SutureBotFrom="), StartAt);
 	FParse::Value(Cmd, TEXT("SutureBotTime="), MaxTime);
+	FParse::Value(Cmd, TEXT("SutureRecord="), Record);
 	FParse::Value(Cmd, TEXT("SutureShots="), ShotEvery);
 	FParse::Value(Cmd, TEXT("SutureBotSkill="), Skill);
 	FString File;
@@ -251,6 +253,11 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 {
 	Super::TickComponent(Dt, Type, Fn);
 	Age += Dt;
+	if (Record > 0.f && Age > 0.5f)
+	{
+		if (!bRecording) { bRecording = true; UAudioMixerBlueprintLibrary::StartRecordingOutput(this, Record); }
+		else if ((Record -= Dt) <= 0.f) UAudioMixerBlueprintLibrary::StopRecordingOutput(this, EAudioRecordingExportType::WavFile, USutureGameInstance::Get(this)->SaveSlot, FString());
+	}
 	if (TakePictures(Dt)) return;
 	ASuturePlayerController* PC = CastChecked<ASuturePlayerController>(GetOwner());
 	ASuturePlayer* P = PC->Body();

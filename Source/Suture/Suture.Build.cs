@@ -8,7 +8,7 @@ public class Suture : ModuleRules
 		PublicIncludePaths.Add(ModuleDirectory);
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "AIModule", "NavigationSystem",
-			"Slate", "SlateCore", "UMG", "ApplicationCore", "OnlineSubsystem", "OnlineSubsystemUtils", "RHI", "RenderCore"
+			"Slate", "SlateCore", "UMG", "ApplicationCore", "OnlineSubsystem", "OnlineSubsystemUtils", "RHI", "RenderCore", "AudioMixer"
 		});
 	}
 }

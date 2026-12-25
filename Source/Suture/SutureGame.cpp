@@ -127,7 +127,12 @@ void USutureGameInstance::ApplySettings()
 		S->SetOverallScalabilityLevel(Save->Quality);
 		S->ApplyNonResolutionSettings();
 	}
-	if (FAudioDeviceHandle Device = GetWorld() ? GetWorld()->GetAudioDevice() : FAudioDeviceHandle()) Device->SetTransientPrimaryVolume(Save->MasterVolume);
+	if (FAudioDeviceHandle Device = GetWorld() ? GetWorld()->GetAudioDevice() : FAudioDeviceHandle()) 
+	{
+		float Volume = Save->MasterVolume;
+		FParse::Value(FCommandLine::Get(), TEXT("SutureVolume="), Volume);
+		Device->SetTransientPrimaryVolume(Volume);
+	}
 }
 
 void USutureGameInstance::Host(bool bNewWorld)
