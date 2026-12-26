@@ -1,7 +1,9 @@
 #include "SutureGame.h"
+#include "SutureStage.h"
 #include "SutureBot.h"
 #include "SutureCinematic.h"
 #include "SutureEnemy.h"
+#include "SutureBoss.h"
 #include "SutureFx.h"
 #include "SutureLife.h"
 #include "SutureStyle.h"
@@ -100,6 +102,8 @@ void USutureGameInstance::Init()
 	FString Class, Preset;
 	if (FParse::Value(FCommandLine::Get(), TEXT("SutureClass="), Class)) Save->LastClass = FName(*Class);
 	if (FParse::Value(FCommandLine::Get(), TEXT("SutureDiff="), Preset)) SetPreset(FName(*Preset));
+	if (FString Skin; FParse::Value(FCommandLine::Get(), TEXT("SutureSkin="), Skin, false)) Profile().Skin = FSutureSkin::Parse(Skin);
+	UE_LOG(LogSuture, Display, TEXT("[SKIN] save %s: %s wears %s"), *SaveSlot, *Save->LastClass.ToString(), *GetSkin(Save->LastClass).ToString());
 	int32 Quality = 0;
 	if (FParse::Value(FCommandLine::Get(), TEXT("SutureQuality="), Quality)) SetGrade(Quality);
 	GetEngine()->OnNetworkFailure().AddUObject(this, &USutureGameInstance::OnNetworkFailure);
@@ -139,6 +143,40 @@ FSutureProfile& USutureGameInstance::Profile()
 	P.Class = Save->LastClass;
 	P.Name = Save->PlayerName;
 	return P;
+}
+
+FSutureSkin USutureGameInstance::GetSkin(FName Class) const
+{
+	const FSutureProfile* P = Save ? Save->Profiles.Find(Class) : nullptr;
+	FSutureSkin S = P ? P->Skin : FSutureSkin();
+	S.Clamp();
+	return S;
+}
+
+void USutureGameInstance::SetSkin(FName Class, const FSutureSkin& In)
+{
+	if (!Save || Class.IsNone()) return;
+	FSutureSkin Skin = In;
+	Skin.Clamp();
+	FSutureProfile& P = Save->Profiles.FindOrAdd(Class);
+	P.Class = Class;
+	if (P.Skin != Skin) { P.Skin = Skin; Store(); }
+	ASuturePlayerController* PC = Cast<ASuturePlayerController>(GetFirstLocalPlayerController());
+	if (!PC) return;
+	if (ASutureStage* S = ASutureStage::Find(PC); S && S->GetShown() == Class) S->Preview(Skin);
+	// Always restored on the body, since a preview may have changed it.
+	const ASuturePlayerState* PS = PC->GetPlayerState<ASuturePlayerState>();
+	if (!PS || !PS->bReady || PS->Profile.Class != Class) return;
+	if (ASuturePlayer* B = PC->Body()) B->PreviewSkin(Skin);
+	PC->ServerSkin(Skin);
+}
+
+void USutureGameInstance::Keep(const FSutureProfile& P)
+{
+	const FSutureSkin Mine = GetSkin(P.Class);
+	FSutureProfile& To = Save->Profiles.FindOrAdd(P.Class);
+	To = P;
+	To.Skin = Mine;
 }
 
 void USutureGameInstance::SetPreset(FName Id)
@@ -341,6 +379,7 @@ void ASutureGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ASutureGameState, bInCombat);
 	DOREPLIFETIME(ASutureGameState, bVictory);
 	DOREPLIFETIME(ASutureGameState, ActiveBoss);
+	DOREPLIFETIME(ASutureGameState, SecondBoss);
 	DOREPLIFETIME(ASutureGameState, LastAnchor);
 	DOREPLIFETIME(ASutureGameState, Quests);
 }
@@ -433,9 +472,12 @@ void ASutureGameMode::StartPlay()
 	GS->Quests = Save->Quests;
 	SettleQuests();
 	ASutureAnchor* First = nullptr;
+	// Tests start at any Anchor: -SutureAnchor=Id.
+	FString Wanted = Save->Anchor.ToString();
+	FParse::Value(FCommandLine::Get(), TEXT("SutureAnchor="), Wanted);
 	for (TActorIterator<ASutureAnchor> It(GetWorld()); It; ++It)
 	{
-		if (It->AnchorId == Save->Anchor) GS->LastAnchor = *It;
+		if (It->AnchorId == FName(*Wanted)) GS->LastAnchor = *It;
 		if (Save->LitAnchors.Contains(It->AnchorId)) It->bLit = true;
 		if (It->AnchorId == "Lande") First = *It;
 		if (!First) First = *It;
@@ -454,15 +496,33 @@ void ASutureGameMode::HandleStartingNewPlayer_Implementation(APlayerController* 
 	// The pawn is spawned once the client has sent its profile, in SpawnPlayer.
 }
 
+float ASutureGameMode::RoadYaw(const ASutureAnchor* Anchor) const
+{
+	// Anchors away from the main road were turned towards their exit when they were placed.
+	if (const float Own = Anchor->GetActorRotation().Yaw; FMath::Abs(Own) > 1.f) return Own;
+	const FVector At = Anchor->GetActorLocation();
+	for (TActorIterator<ASutureRoute> It(GetWorld()); It; ++It)
+	{
+		int32 Near = INDEX_NONE;
+		for (int32 i = 0; i < It->Points.Num(); ++i) if (Near < 0 || FVector::DistSquared2D(It->Points[i], At) < FVector::DistSquared2D(It->Points[Near], At)) Near = i;
+		// The road as it leaves, not the point beside the Anchor.
+		for (int32 i = FMath::Max(Near, 0); i < It->Points.Num(); ++i) if (FVector::Dist2D(It->Points[i], At) > 1400.f) return (It->Points[i] - At).Rotation().Yaw;
+	}
+	return 0.f;
+}
+
 FTransform ASutureGameMode::SpawnNear(const AActor* Actor, int32 Index) const
 {
 	if (!Actor) return FTransform(FVector(0, 0, 300));
-	const float Yaw = 40.f + 75.f * Index;
+	// Beside an Anchor the party stands on the side of the road and looks at it, with the Anchor behind.
+	const ASutureAnchor* Anchor = Cast<ASutureAnchor>(Actor);
+	const float Road = Anchor ? RoadYaw(Anchor) : 0.f;
+	const float Yaw = Anchor ? Road + (Index % 2 ? 1.f : -1.f) * (25.f + 50.f * (Index / 2)) : 40.f + 75.f * Index;
 	const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector();
 	FVector At = Actor->GetActorLocation() + Dir * 210.f;
 	FHitResult Hit;
 	if (GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0, 0, 200), At - FVector(0, 0, 800), FCollisionObjectQueryParams(ECC_WorldStatic))) At = Hit.Location;
-	return FTransform((-Dir).Rotation(), At + FVector(0, 0, 100));
+	return FTransform(Anchor ? FRotator(0.f, Road, 0.f) : (-Dir).Rotation(), At + FVector(0, 0, 100));
 }
 
 void ASutureGameMode::SpawnPlayer(ASuturePlayerController* PC)
@@ -481,6 +541,8 @@ void ASutureGameMode::SpawnPlayer(ASuturePlayerController* PC)
 	ASuturePlayer* P = GetWorld()->SpawnActor<ASuturePlayer>(ASuturePlayer::StaticClass(), SpawnNear(Near, Index), Params);
 	PC->Possess(P);
 	PC->ClientSetRotation(P->GetActorRotation());
+	const ASutureAnchor* From = Cast<ASutureAnchor>(Near);
+	UE_LOG(LogSuture, Display, TEXT("[SPAWN] near %s, heading %.0f"), From ? *From->AnchorId.ToString() : TEXT("a companion"), P->GetActorRotation().Yaw);
 	UpdateParty();
 }
 
@@ -564,15 +626,22 @@ void ASutureGameMode::OnEnemyKilled(ASutureEnemy* Enemy)
 		if (Row->bBoss) PC->ClientProgress(PS->Profile);
 	}
 	// Closing a quest can start another one, so the list is not walked directly.
+	// A couple counts as the boss of its arena, whoever dies last.
+	const ASutureArena* Lair = Row->bBoss ? Cast<ASutureArena>(Enemy->GetOwner()) : nullptr;
 	TArray<FName> Hit;
 	for (const FSutureQuestState& Q : GS->Quests)
 	{
 		const FSutureQuestRow* Quest = USutureData::Get(this)->Quest(Q.Id);
-		if (Q.Stage == ESutureQuestStage::Active && Quest && (Quest->Type == ESutureQuestType::Kill || Quest->Type == ESutureQuestType::Collect) && Quest->Target == Enemy->EnemyId) Hit.Add(Q.Id);
+		if (Q.Stage == ESutureQuestStage::Active && Quest && (Quest->Type == ESutureQuestType::Kill || Quest->Type == ESutureQuestType::Collect) && (Quest->Target == Enemy->EnemyId || (Lair && Quest->Target == Lair->BossId))) Hit.Add(Q.Id);
 	}
 	if (!Row->bBoss) { for (const FName Id : Hit) AdvanceQuest(Id); return; }
+	if (Enemy->GetLogic() && !Enemy->GetLogic()->EndsFight())
+	{
+		UE_LOG(LogSuture, Display, TEXT("[BOSS] %s falls, the fight goes on"), *Enemy->EnemyId.ToString());
+		return;
+	}
 	UE_LOG(LogSuture, Display, TEXT("[BOSS] %s defeated by a party of %d"), *Enemy->EnemyId.ToString(), GS->PartySize);
-	GS->ActiveBoss = nullptr;
+	GS->ActiveBoss = GS->SecondBoss = nullptr;
 	for (TActorIterator<ASutureEnemy> It(GetWorld()); It; ++It) if (It->GetOwner() == Enemy && It->IsAlive()) It->Die(nullptr);
 	if (Row->Seal > 0) GS->Seals |= 1 << Row->Seal;
 	USutureGameInstance* GI = USutureGameInstance::Get(this);
@@ -639,10 +708,16 @@ void ASutureGameMode::SkipScene(ASuturePlayerController* PC)
 	Boss->ClearAction();
 }
 
+bool ASutureGameState::AllSeals() const
+{
+	for (TActorIterator<ASutureArena> It(GetWorld()); It; ++It) if (!It->bNeedsSeals && !HasSeal(It->Seal)) return false;
+	return true;
+}
+
 void ASutureGameMode::ResetWorld()
 {
 	ASutureGameState* GS = GetGameState<ASutureGameState>();
-	GS->ActiveBoss = nullptr;
+	GS->ActiveBoss = GS->SecondBoss = nullptr;
 	for (TActorIterator<ASutureEnemy> It(GetWorld()); It; ++It) if (!Cast<ASutureSpawnPoint>(It->GetOwner()) && !Cast<ASutureArena>(It->GetOwner())) It->Destroy();
 	int32 Count = 0;
 	for (TActorIterator<ASutureSpawnPoint> It(GetWorld()); It; ++It) { It->Respawn(); ++Count; }
@@ -662,7 +737,11 @@ void ASutureGameMode::RestAt(ASutureAnchor* Anchor, ASuturePlayer* Player)
 	GI->Store();
 	ResetWorld();
 	for (TActorIterator<ASuturePlayer> It(GetWorld()); It; ++It) if (It->IsAlive()) It->ApplyProfile(true);
-	if (ASuturePlayerController* PC = Cast<ASuturePlayerController>(Player->GetController())) PC->ClientAtAnchor(Anchor);
+	if (ASuturePlayerController* PC = Cast<ASuturePlayerController>(Player->GetController()))
+	{
+		PC->ClientSetRotation(FRotator(-6.f, RoadYaw(Anchor), 0.f));
+		PC->ClientAtAnchor(Anchor);
+	}
 	if (bNew) Announce(TEXT("ANCRE ÉVEILLÉE"), Anchor->DisplayName, FLinearColor(1.f, 0.72f, 0.35f));
 	UE_LOG(LogSuture, Display, TEXT("[ANCHOR] Rest at %s"), *Anchor->AnchorId.ToString());
 }
@@ -679,6 +758,7 @@ void ASutureGameMode::TravelTo(ASutureAnchor* Anchor)
 		const FTransform T = SpawnNear(Anchor, Index++);
 		It->ClearAction();
 		It->TeleportTo(T.GetLocation(), T.Rotator(), false, true);
+		if (ASuturePlayerController* PC = Cast<ASuturePlayerController>(It->GetController())) PC->ClientSetRotation(T.Rotator());
 	}
 }
 
@@ -719,6 +799,9 @@ void ASutureGameMode::StartQuest(FName Id)
 	Announce(Row->DisplayName, Row->Objective, FLinearColor(0.9f, 0.85f, 0.7f));
 	UE_LOG(LogSuture, Display, TEXT("[QUEST] %s starts"), *Id.ToString());
 	StoreQuests();
+	// Some bosses can be met before anybody speaks of them. They do not come back: the step is done at once.
+	const FSutureEnemyRow* Boss = Row->Type == ESutureQuestType::Kill ? USutureData::Get(this)->Enemy(Row->Target) : nullptr;
+	if (Boss && Boss->bBoss && Boss->Seal > 0 && GS->HasSeal(Boss->Seal)) AdvanceQuest(Id);
 }
 
 void ASutureGameMode::FinishQuest(FName Id)
@@ -759,6 +842,8 @@ void ASutureGameMode::SettleQuests()
 		const FSutureQuestRow* Row = Data->Quest(Id);
 		const FSutureEnemyRow* Boss = Row && Row->bMain && Row->Type == ESutureQuestType::Kill ? Data->Enemy(Row->Target) : nullptr;
 		if (!Boss || Boss->Seal <= 0 || !GS->HasSeal(Boss->Seal)) continue;
+		// A boss without a veil may die long before its step: the story waits for its turn, see StartQuest.
+		if (!Data->QuestIds().ContainsByPredicate([&](FName Any) { const FSutureQuestRow* Q = Data->Quest(Any); return Q && Q->Opens == Row->Target; })) { AdvanceQuest(Id); continue; }
 		if (GS->QuestStage(Id) != ESutureQuestStage::Ready) Close(Id);
 		for (const FSutureQuestRow* Step = Data->Quest(Row->After); Step; Step = Data->Quest(Step->After))
 		{
@@ -1100,7 +1185,7 @@ void ASuturePlayerController::PlayerTick(float Dt)
 	if (const ASuturePlayerState* PS = GetPlayerState<ASuturePlayerState>(); PS && PS->bReady)
 	{
 		// Kept in memory each frame and written to disk at rest, on boss kills and on exit.
-		USutureGameInstance::Get(this)->Save->Profiles.FindOrAdd(PS->Profile.Class) = PS->Profile;
+		USutureGameInstance::Get(this)->Keep(PS->Profile);
 	}
 	if (DodgeHeld > 0.f && GetWorld()->GetTimeSeconds() - DodgeHeld > 0.28f) if (ASuturePlayer* P = Body()) P->SetSprint(true);
 	if (ASuturePlayer* P = Body(); P && P->IsSprinting() && DodgeHeld <= 0.f && USutureGameInstance::Get(this)->Save->Options.bToggleSprint)
@@ -1233,11 +1318,23 @@ void ASuturePlayerController::ServerJoin_Implementation(const FSutureProfile& In
 	P.Will = FMath::Clamp(P.Will, 0, 60);
 	P.Shards = FMath::Max(0, P.Shards);
 	P.Relics &= SutureRelic::All;
+	P.Skin.Clamp();
 	PS->Profile = P;
 	PS->SetPlayerName(P.Name);
 	PS->bReady = true;
 	GM->SpawnPlayer(this);
 	UE_LOG(LogSuture, Display, TEXT("[JOIN] %s as %s, level %d"), *P.Name, *P.Class.ToString(), P.Level());
+}
+
+void ASuturePlayerController::ServerSkin_Implementation(const FSutureSkin& In)
+{
+	ASuturePlayerState* PS = GetPlayerState<ASuturePlayerState>();
+	FSutureSkin Skin = In;
+	Skin.Clamp();
+	if (!PS || !PS->bReady || PS->Profile.Skin == Skin) return;
+	PS->Profile.Skin = Skin;
+	PS->ForceNetUpdate();
+	if (ASuturePlayer* P = Body()) P->PreviewSkin(Skin);
 }
 
 void ASuturePlayerController::ServerLevelUp_Implementation(ESutureAttribute A)
@@ -1270,7 +1367,7 @@ void ASuturePlayerController::ServerDifficulty_Implementation(FSutureDifficulty 
 void ASuturePlayerController::ClientProgress_Implementation(const FSutureProfile& P)
 {
 	USutureGameInstance* GI = USutureGameInstance::Get(this);
-	GI->Save->Profiles.Add(P.Class, P);
+	GI->Keep(P);
 	GI->Store();
 }
 

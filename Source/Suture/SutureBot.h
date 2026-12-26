@@ -42,6 +42,11 @@ private:
  *                         one from the side; add -UseFixedTimeStep -FPS=30 so that the pictures fall at exact times
  * -SutureShowView=1       same, through the camera of the player
  * -SutureGallery=A,B      three pictures of each of these enemies: front, back and first attack
+ * -SutureFilm=file        shoots a film, one shot per line, every frame to Saved/Film/<name>_<frame>.png. Use it with -UseFixedTimeStep -FPS=30.
+ *   travel name seconds fov  x y z pitch yaw  x y z pitch yaw
+ *   hit name seconds fov  arena turn class attack lead enemy  eye(x y z) target(x y z) drift(x y z)   the shot starts lead seconds before the blow
+ *   line name seconds fov  x y yaw spacing class,class  eye(x y z) target(x y z) drift(x y z)
+ *   boss name seconds       follows the entrance of the boss of -SutureBotBoss, then the fight
  */
 UCLASS()
 class SUTURE_API USutureBot : public UActorComponent
@@ -58,6 +63,10 @@ private:
 	/** Demonstrates the attacks listed by -SutureShow. */
 	bool Show(float Dt);
 	bool Gallery(float Dt);
+	/** Shoots the film described by -SutureFilm. */
+	bool Film(float Dt);
+	void Roll(const FString& Name, float Dt);
+	FVector Ground(const FVector& At) const;
 	void Fight(ASuturePlayer* P, ASutureCharacter* Enemy, float Dt);
 	void Explore(ASuturePlayer* P, float Dt);
 	void Walk(ASuturePlayer* P, const FVector& To, float Dt);
@@ -99,6 +108,13 @@ private:
 	int32 Cam = -1;
 	float CamTime = 0.f;
 	UPROPERTY() TObjectPtr<class ACameraActor> Camera;
+	TArray<FString> FilmLines;
+	int32 FilmLine = -1;
+	int32 FilmFrame = 0;
+	float FilmTime = 0.f;
+	FVector FilmAt = FVector::ZeroVector;
+	FRotator FilmTurn = FRotator::ZeroRotator;
+	UPROPERTY() TArray<TObjectPtr<AActor>> Extras;
 	TArray<FString> ShowList;
 	TArray<FString> GalleryList;
 	TArray<TWeakObjectPtr<ASutureEnemy>> ShowTargets;

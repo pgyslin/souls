@@ -9,3 +9,5 @@ Build/
 *.blend1
 __pycache__/
 ArtSource/PolyHaven/
+ArtSource/AmbientCG/
+ArtSource/Scans/raw/

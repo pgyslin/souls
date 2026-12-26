@@ -53,6 +53,8 @@ namespace SutureUI
 		TArray<FSlateBrush> IconBrushes, GlyphBrushes;
 		FSlateBrush LogoBrush;
 		TMap<FString, TSharedPtr<FInk>> Inks;
+		TMap<FString, TStrongObjectPtr<UTexture2D>> Stuffs;
+		TMap<FString, FSlateBrush> Samples;
 	};
 	static TUniquePtr<FPictures> GPictures;
 
@@ -100,6 +102,23 @@ namespace SutureUI
 	}
 
 	const FSlateBrush* Icon(int32 Cell) { const FPictures& P = Pictures(); return P.IconBrushes.IsValidIndex(Cell) ? &P.IconBrushes[Cell] : FStyleDefaults::GetNoBrush(); }
+
+	/** Piece of a picture of the characters. At is its corner, from 0 to 1. */
+	static const FSlateBrush* Piece(const TCHAR* Name, const FVector2f& At, float Part)
+	{
+		FPictures& P = Pictures();
+		const FString Id = FString::Printf(TEXT("%s_%.4f_%.4f"), Name, At.X, At.Y);
+		if (const FSlateBrush* B = P.Samples.Find(Id)) return B;
+		TStrongObjectPtr<UTexture2D>& T = P.Stuffs.FindOrAdd(Name);
+		if (!T) T.Reset(LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Textures/Hero/%s.%s"), Name, Name)));
+		if (!T) return White();
+		// These pictures are streamed for the world: nothing there asks for them while a menu shows them.
+		T->bForceMiplevelsToBeResident = true;
+		FSlateBrush& B = P.Samples.Add(Id);
+		B.SetResourceObject(T.Get());
+		B.SetUVRegion(FBox2f(At, At + FVector2f(Part)));
+		return &B;
+	}
 
 	FInk::FInk(const TCHAR* Material)
 	{
@@ -188,6 +207,8 @@ namespace SutureUI
 		if (Command == "PageLeft") return { bPad ? EKeys::Gamepad_LeftShoulder : EKeys::PageUp };
 		if (Command == "PageRight") return { bPad ? EKeys::Gamepad_RightShoulder : EKeys::PageDown };
 		if (Command == "Change") return { bPad ? EKeys::Gamepad_DPad_Left : EKeys::Left, bPad ? EKeys::Gamepad_DPad_Right : EKeys::Right };
+		if (Command == "Random") return { bPad ? EKeys::Gamepad_FaceButton_Left : EKeys::R };
+		if (Command == "Turn") { if (bPad) return { EKeys::Gamepad_Right2D }; return { EKeys::A, EKeys::E }; }
 		if (Command == "Reset") return { bPad ? EKeys::Gamepad_FaceButton_Top : EKeys::F5 };
 		const FSutureBinding B = FSutureKeys::Get(Save, Command);
 		return { bPad ? B.Pad : B.Key.IsValid() ? B.Key : B.Alt };
@@ -208,6 +229,65 @@ namespace SutureUI
 		if (Cell < 0) return;
 		if (bShadow) Brush(SutureUI::Icon(Cell), X + 1.f, Y + 1.5f, Size, Size, FLinearColor(0, 0, 0, C.A * 0.8f));
 		Brush(SutureUI::Icon(Cell), X, Y, Size, Size, C);
+	}
+
+	void FPen::Sample(EStuff Stuff, int32 Cell, float X, float Y, float Size, const FLinearColor& Dye)
+	{
+		const float In = FMath::Max(1.f, Size * 0.045f);
+		Box(X - 1.f, Y - 1.f, Size + 2.f, Size + 2.f, FLinearColor(0.f, 0.f, 0.f, 0.85f));
+		// The pictures are half grey: about twice the dye gives its true colour. Cloth is shown in a stronger light than metal, or the dark dyes would look alike.
+		FLinearColor C = Dye * (Stuff == EStuff::Cloth || Stuff == EStuff::Leather ? 1.9f : 1.25f);
+		if (const float Top = FMath::Max3(C.R, C.G, C.B); Top > 1.f) C *= 1.f / Top;
+		C.A = 1.f;
+		const FVector2f At(FMath::Frac(Cell * 0.37f) * 0.8f, FMath::Frac(Cell * 0.61f) * 0.8f);
+		auto Shine = [&](const FLinearColor& A, const FLinearColor& B, float H)
+		{
+			TArray<FSlateGradientStop> Stops;
+			Stops.Add(FSlateGradientStop(FVector2f(0, 0), Fade(A, Alpha)));
+			Stops.Add(FSlateGradientStop(FVector2f(Size, H), Fade(B, Alpha)));
+			FSlateDrawElement::MakeGradient(Out, Layer++, G.ToPaintGeometry(FVector2f(Size, H), FSlateLayoutTransform(FVector2f(X, Y))), Stops, Orient_Horizontal);
+		};
+		switch (Stuff)
+		{
+		case EStuff::Emblem:
+			Box(X, Y, Size, Size, FLinearColor(0.004f, 0.003f, 0.004f));
+			// The sheet holds the height in red and the shape in green: this tint makes embossed bronze of them.
+			Brush(Piece(TEXT("T_H_Emblems_M"), FVector2f(float(Cell % 4), float(Cell / 4 % 4)) * 0.25f, 0.25f), X + In, Y + In, Size - In * 2.f, Size - In * 2.f, FLinearColor(1.f, 0.17f, 0.f));
+			break;
+		case EStuff::Glow:
+			Box(X, Y, Size, Size, FLinearColor(0.004f, 0.004f, 0.006f));
+			// A lit thread: large halo, then the thread itself.
+			for (int32 i = 0; i < 7; ++i) { const float H = Size * (0.86f - i * 0.115f); Box(X + In, Y + (Size - H) * 0.5f, Size - In * 2.f, H, Fade(Dye.GetClamped(0.f, 1.f), 0.10f + i * 0.045f)); }
+			Box(X + In, Y + Size * 0.47f, Size - In * 2.f, Size * 0.06f, FMath::Lerp(Dye.GetClamped(0.f, 1.f), FLinearColor::White, 0.65f).CopyWithNewOpacity(1.f));
+			break;
+		case EStuff::Wear:
+		{
+			static const TCHAR* const Names[] = { TEXT("T_H_Steel_D"), TEXT("T_H_SteelStain_D"), TEXT("T_H_SteelWorn_D"), TEXT("T_H_RustSpot_D") };
+			Brush(Piece(Names[FMath::Clamp(Cell, 0, 3)], FVector2f(0.1f, 0.2f), 0.5f), X, Y, Size, Size, C);
+			Shine(FLinearColor(1, 1, 1, 0.12f - Cell * 0.03f), FLinearColor(0, 0, 0, 0.55f), Size);
+			break;
+		}
+		case EStuff::None: Box(X, Y, Size, Size, FLinearColor(0.016f, 0.013f, 0.013f)); break;
+		default:
+			Brush(Piece(Stuff == EStuff::Metal ? TEXT("T_H_SteelWorn_D") : Stuff == EStuff::Leather ? TEXT("T_H_LeatherWorn_D") : TEXT("T_H_Linen_D"), At, 0.2f), X, Y, Size, Size, C);
+			if (Stuff == EStuff::Metal) { Shine(FLinearColor(1, 1, 1, 0.10f), FLinearColor(0, 0, 0, 0.55f), Size); Box(X, Y, Size, In * 0.6f, FLinearColor(1, 1, 1, 0.28f)); Box(X, Y + Size - In, Size, In, FLinearColor(0, 0, 0, 0.45f)); }
+			else Shine(FLinearColor(0, 0, 0, 0.f), FLinearColor(0, 0, 0, 0.45f), Size);
+			break;
+		}
+		if ((Stuff != EStuff::Cloth && Stuff != EStuff::Leather) || Size < 30.f) return;
+		// Hem: the stitches share one layer, or each would cost a draw.
+		const int32 Same = Layer, N = 6;
+		const float Off = Size * 0.085f, L = (Size - Off * 2.f) / N;
+		const FLinearColor Thread(0.62f, 0.47f, 0.27f, 0.75f);
+		for (int32 i = 0; i < N; ++i)
+		{
+			const float A = Off + (i + 0.2f) * L;
+			Box(X + A, Y + Off, L * 0.6f, 1.2f, Thread); Layer = Same;
+			Box(X + A, Y + Size - Off - 1.2f, L * 0.6f, 1.2f, Thread); Layer = Same;
+			Box(X + Off, Y + A, 1.2f, L * 0.6f, Thread); Layer = Same;
+			Box(X + Size - Off - 1.2f, Y + A, 1.2f, L * 0.6f, Thread); Layer = Same;
+		}
+		Layer = Same + 1;
 	}
 
 	float FPen::Text(const FString& S, float X, float Y, const FSlateFontInfo& F, const FLinearColor& C, float Align)

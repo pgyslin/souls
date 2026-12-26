@@ -415,6 +415,7 @@ float ASutureCharacter::HitOne(ASutureCharacter* Target, const FSutureAttackRow&
 			Target->SlowUntil = GetWorld()->GetGameState()->GetServerWorldTimeSeconds() + Row.Duration;
 		}
 		if (Row.Focus <= 0.f) Focus = FMath::Min(MaxFocus, Focus + 6.f);
+		OnDealt(Target, Row, Dealt);
 	}
 	return Dealt;
 }

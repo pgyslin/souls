@@ -1,0 +1,27 @@
+{
+ "SM_Theodoric_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Theodoric_Shield": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Theodoric_Shard1": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Theodoric_Shard2": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Theodoric_Shard3": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ }
+}

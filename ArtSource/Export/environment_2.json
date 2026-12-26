@@ -193,5 +193,25 @@
   "folder": "/Game/Meshes/World",
   "nanite": false,
   "collision": "none"
+ },
+ "SM_ArchRuin": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Mausoleum": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Well": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Beacon": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
  }
 }

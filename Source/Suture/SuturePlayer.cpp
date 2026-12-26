@@ -79,13 +79,25 @@ void ASuturePlayer::Wear(const FSutureClassRow& Row, FName Class)
 	WeaponMesh->SetStaticMesh(Row.Weapon.LoadSynchronous());
 	OffhandMesh->SetStaticMesh(Row.Offhand.LoadSynchronous());
 	LoadLoco(Row.Loco);
+	// The materials of the old body do not fit the new one.
+	SutureSkins::Apply(GetMesh(), WeaponMesh, OffhandMesh, Class, Skin);
 }
 
-void ASuturePlayer::ShowAs(FName Class)
+void ASuturePlayer::PreviewSkin(const FSutureSkin& In)
 {
+	if (Skin == In) return;
+	Skin = In;
+	SutureSkins::Apply(GetMesh(), WeaponMesh, OffhandMesh, LoadedClass, Skin);
+}
+
+void ASuturePlayer::ShowAs(FName Class, const FSutureSkin& In)
+{
+	// Films and tests write the appearance after the name: Chevalier@1.2.3.4.5.6.7.1
+	if (FString Name, Look; Class.ToString().Split(TEXT("@"), &Name, &Look)) { ShowAs(FName(*Name), FSutureSkin::Parse(Look.Replace(TEXT("."), TEXT(",")))); return; }
 	const FSutureClassRow* Row = USutureData::Get(this)->Class(Class);
 	if (!Row) return;
 	Wear(*Row, Class);
+	PreviewSkin(In);
 	Power = Row->Power;
 	Health = MaxHealth = Row->Health;
 	Stamina = MaxStamina = Row->Stamina;
@@ -111,6 +123,7 @@ void ASuturePlayer::ApplyProfile(bool bRefill)
 	const FSutureClassRow* Row = USutureData::Get(this)->Class(P.Class);
 	if (!Row) return;
 	Wear(*Row, P.Class);
+	PreviewSkin(P.Skin);
 	BlockRatio = Row->Block;
 	Defense = Row->Defense;
 	Power = Row->Power * (1.f + 0.05f * P.Power) * (P.Has(SutureRelic::Strength) ? 1.08f : 1.f);
@@ -426,7 +439,11 @@ void ASuturePlayer::ServerRest_Implementation(ASutureAnchor* Anchor)
 	ASutureGameMode* GM = GetWorld()->GetAuthGameMode<ASutureGameMode>();
 	const ASutureGameState* GS = GetWorld()->GetGameState<ASutureGameState>();
 	if (!GM || !Anchor || !IsAlive() || (GS && GS->bInCombat) || FVector::Dist(Anchor->GetActorLocation(), GetActorLocation()) > 450.f) return;
-	StartAction(ESutureActionType::Rest, NAME_None, (Anchor->GetActorLocation() - GetActorLocation()).Rotation().Yaw);
+	// Rest with the back to the Anchor, eyes on the road.
+	const float Yaw = GM->RoadYaw(Anchor);
+	const FVector Road = FRotator(0.f, Yaw, 0.f).Vector();
+	if ((GetActorLocation() - Anchor->GetActorLocation()).GetSafeNormal2D().Dot(Road) < 0.2f) TeleportTo(GM->SpawnNear(Anchor, 0).GetLocation(), FRotator(0.f, Yaw, 0.f));
+	StartAction(ESutureActionType::Rest, NAME_None, Yaw);
 	GM->RestAt(Anchor, this);
 }
 

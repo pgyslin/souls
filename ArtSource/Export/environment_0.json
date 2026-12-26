@@ -123,5 +123,30 @@
   "folder": "/Game/Meshes/World",
   "nanite": false,
   "collision": "none"
+ },
+ "SM_Gate": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_House": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Crypt": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Windmill": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_GiantGear": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
  }
 }

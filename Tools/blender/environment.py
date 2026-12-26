@@ -60,7 +60,7 @@ def Keep(e):
 def gear(e, c, r, d, mat, teeth=20, axis="y"):
     a = np.linspace(0, TAU, teeth * 8 + 1); R = r * (1 + .11 * (np.sin(a * teeth) > 0)); G = []
     for y, q in ((d / 2, .42), (d / 2, .50), (d * .3, .52), (d * .3, .78), (d / 2, .80), (d / 2, 1), (-d / 2, 1), (-d / 2, .80), (-d * .3, .78), (-d * .3, .52), (-d / 2, .50), (-d / 2, .42), (d / 2, .42)): G.append(np.stack([np.cos(a) * R * q, np.full_like(a, y), np.sin(a) * R * q], -1))
-    G = np.array(G); G = G if axis == "y" else G[..., [0, 2, 1]] * [1, -1, 1]; e.grid(G + np.asarray(c), mat, .7, .5, axis == "y")
+    G = np.array(G); G = G if axis == "y" else G[..., [0, 2, 1]] * [1, -1, 1]; e.grid(G + np.asarray(c), mat, .7, .5)
     for i in range(6): b = TAU * i / 6; p = np.array([C(b), 0, S(b)]) if axis == "y" else np.array([C(b), S(b), 0]); e.tube([np.asarray(c) + p * r * .1, np.asarray(c) + p * r * .5], r * .07, mat, 8)
     e.ball(c, (r * .2, d * .7, r * .2) if axis == "y" else (r * .2, r * .2, d * .7), mat)
 def anchor(e, c, h, mat, chain=0):

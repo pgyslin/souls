@@ -1,0 +1,22 @@
+{
+ "SM_Oceanus_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Oceanus_Isle": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Oceanus_Hand": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Oceanus_Anchor": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ }
+}

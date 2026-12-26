@@ -1,4 +1,5 @@
 #include "SutureEnemy.h"
+#include "SutureBoss.h"
 #include "SutureFx.h"
 #include "SutureGame.h"
 #include "SuturePlayer.h"
@@ -34,6 +35,7 @@ void ASutureEnemy::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ASutureEnemy, Phase);
 	DOREPLIFETIME(ASutureEnemy, EntrancePace);
 	DOREPLIFETIME(ASutureEnemy, bDormant);
+	DOREPLIFETIME(ASutureEnemy, Logic);
 }
 
 ASutureEnemy* ASutureEnemy::Spawn(UWorld* World, FName Id, const FTransform& At, AActor* Owner)
@@ -60,6 +62,32 @@ ASutureEnemy* ASutureEnemy::Spawn(UWorld* World, FName Id, const FTransform& At,
 }
 
 void ASutureEnemy::OnRep_EnemyId() { if (HasActorBegunPlay() && !Row) Setup(); }
+
+void ASutureEnemy::OnRep_Phase() { if (Logic && bLogicReady) Logic->OnPhase(Phase); }
+
+void ASutureEnemy::OnRep_Logic()
+{
+	if (!Logic || !Row || bLogicReady) return;
+	bLogicReady = true;
+	Logic->OnSetup();
+	if (Phase > 1) Logic->OnPhase(Phase);
+}
+
+void ASutureEnemy::OnAttackStrike(const FSutureAttackRow& Attack) { if (Logic) Logic->OnStrike(Attack); }
+void ASutureEnemy::OnDealt(ASutureCharacter* Who, const FSutureAttackRow& Attack, float Damage) { if (Logic) Logic->OnDealt(Who, Attack, Damage); }
+
+float ASutureEnemy::Hurt(ASutureCharacter* Who, const FSutureAttackRow& Attack, float Scale, bool bRanged)
+{
+	return HitOne(Who, Attack, Power * Attack.Damage * GetOutgoingScale() * Scale, bRanged);
+}
+
+void ASutureEnemy::Use(FName Attack)
+{
+	if (!HasAuthority() || !IsAlive()) return;
+	if (Target.IsValid()) AimPoint = Target->GetActorLocation();
+	if (AAIController* AI = Cast<AAIController>(GetController())) AI->StopMovement();
+	StartAction(ESutureActionType::Attack, Attack, Target.IsValid() ? (Target->GetActorLocation() - GetActorLocation()).Rotation().Yaw : GetActorRotation().Yaw);
+}
 
 void ASutureEnemy::BeginPlay()
 {
@@ -92,7 +120,13 @@ void ASutureEnemy::Setup()
 		MaxHealth = Health = Row->Health;
 		ApplyScaling();
 		PatrolAt = GetWorld()->GetTimeSeconds() + FMath::FRandRange(2.f, 8.f);
+		if (UClass* Rules = USutureBossLogic::Find(Row->Logic))
+		{
+			Logic = NewObject<USutureBossLogic>(this, Rules);
+			Logic->RegisterComponent();
+		}
 	}
+	OnRep_Logic();
 }
 
 void ASutureEnemy::ApplyScaling()
@@ -119,12 +153,16 @@ float ASutureEnemy::GetOutgoingScale() const
 float ASutureEnemy::GetDesiredSpeed() const
 {
 	if (!Row || LocalAction.Type != ESutureActionType::None) return 0.f;
-	return bRunning ? Row->RunSpeed * (Phase >= 2 ? 1.15f : 1.f) : Row->WalkSpeed;
+	return (bRunning ? Row->RunSpeed * (Phase >= 2 ? 1.15f : 1.f) : Row->WalkSpeed) * (Logic ? Logic->SpeedScale() : 1.f);
 }
 
 float ASutureEnemy::ReceiveHit(const FSutureHit& Hit)
 {
-	return bDormant ? 0.f : Super::ReceiveHit(Hit);
+	if (bDormant) return 0.f;
+	if (!Logic) return Super::ReceiveHit(Hit);
+	FSutureHit Changed = Hit;
+	Logic->OnHit(Changed);
+	return Super::ReceiveHit(Changed);
 }
 
 void ASutureEnemy::OnDamaged(float Amount, ASutureCharacter* From)
@@ -144,6 +182,7 @@ void ASutureEnemy::ForceTarget(ASutureCharacter* C)
 {
 	Target = C;
 	bDormant = false;
+	if (Logic) Logic->OnFight();
 	if (TauntAnim && C) StartAction(ESutureActionType::Taunt, NAME_None, (C->GetActorLocation() - GetActorLocation()).Rotation().Yaw);
 }
 
@@ -218,6 +257,7 @@ void ASutureEnemy::UpdatePhase()
 		Poise = MaxPoise;
 		NextAttack = GetWorld()->GetTimeSeconds() + 0.8f;
 		Cooldowns.Reset();
+		OnRep_Phase();
 		MultiHitFx(GetActorLocation() - FVector(0, 0, Row->CapsuleHalfHeight * 0.8f), Row->Color, uint8(ESutureFx::Explosion), 0.f);
 		UE_LOG(LogSuture, Display, TEXT("[PHASE] %s enters phase %d"), *EnemyId.ToString(), Phase);
 	}
@@ -246,7 +286,7 @@ bool ASutureEnemy::ChooseAttack(float Distance)
 	for (const FName Id : Pool)
 	{
 		const FSutureAttackRow* A = USutureData::Get(this)->Attack(Id);
-		if (!A || Distance < A->MinRange || Distance > A->MaxRange || Now < Cooldowns.FindRef(Id)) continue;
+		if (!A || Distance < A->MinRange || Distance > A->MaxRange || Now < Cooldowns.FindRef(Id) || (Logic && !Logic->CanUse(Id, *A))) continue;
 		const float W = A->Weight * (Id == LastAttack ? 0.35f : 1.f);
 		Options.Add({ Id, W });
 		Total += W;
@@ -269,7 +309,7 @@ void ASutureEnemy::OnActionFinished()
 	if (!HasAuthority() || !Row) return;
 	const float Speed = Phase == 1 ? 1.f : Phase == 2 ? 0.75f : 0.55f;
 	const float Now = GetWorld()->GetTimeSeconds();
-	NextAttack = Now + Row->AttackDelay * Speed * FMath::FRandRange(0.6f, 1.4f);
+	NextAttack = Now + Row->AttackDelay * Speed * FMath::FRandRange(0.6f, 1.4f) * (Logic ? Logic->PauseScale() : 1.f);
 	StrafeUntil = NextAttack;
 	StrafeSign = FMath::RandBool() ? 1.f : -1.f;
 }
@@ -405,6 +445,7 @@ void ASutureEnemy::Tick(float Dt)
 			SetActorTickInterval(bFar ? 0.5f : 0.f);
 		}
 	}
-	if (HasAuthority() && Row && IsAlive() && !bDormant && !bPassive && !bFar) Think(Dt);
+	if (HasAuthority() && Row && IsAlive() && !bDormant && !bPassive && !bFar && !(Logic && Logic->IsHeld())) Think(Dt);
+	if (Logic && bLogicReady) Logic->OnTick(Dt);
 	Super::Tick(Dt);
 }

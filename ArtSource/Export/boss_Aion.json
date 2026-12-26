@@ -1,0 +1,12 @@
+{
+ "SM_Aion_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Aion_Cle": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ }
+}

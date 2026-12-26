@@ -138,6 +138,7 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite) TObjectPtr<class USkeletalMeshComponent> Mesh;
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite) TObjectPtr<class UStaticMeshComponent> Weapon;
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite) TObjectPtr<class UStaticMeshComponent> Offhand;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<class UAnimSequence> Anim;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Rate = 1.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Offset = 0.f;

@@ -140,7 +140,7 @@ void ASutureAtmosphere::Weigh(const FVector& At, float (&W)[Zones]) const
 	}
 	W[Frost] = FMath::SmoothStep(0.25f, 0.85f, Z.R);
 	W[Maw] = FMath::SmoothStep(0.12f, 0.80f, Z.B);
-	W[Ravine] = FMath::SmoothStep(0.20f, 0.80f, Z.G) * FMath::SmoothStep(700.f, -500.f, float(At.Z));
+	W[Ravine] = FMath::SmoothStep(0.20f, 0.80f, Z.G) * (1.f - FMath::SmoothStep(-500.f, 700.f, float(At.Z)));
 	W[Fort] = FMath::SmoothStep(0.15f, 0.80f, Z.A);
 	W[Water] = 1.f - FMath::SmoothStep(LakeRadius * 1.05f, LakeRadius * 1.6f, float(FVector::Dist2D(At, Lake)));
 	float Sum = 0.f;

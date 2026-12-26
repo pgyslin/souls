@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "SutureSkin.h"
 #include "SutureTypes.generated.h"
 
 class UAnimSequence;
@@ -169,7 +170,7 @@ struct FSutureEnemyRow : public FTableRowBase
 	UPROPERTY(EditAnywhere) float Phase2At = 0.f;
 	UPROPERTY(EditAnywhere) float Phase3At = 0.f;
 	UPROPERTY(EditAnywhere) bool bBoss = false;
-	/** Seal broken on death: 1, 2 or 3. 4 ends the game. */
+	/** Seal broken on death. 4 ends the game; every other seal must be broken to reach it. */
 	UPROPERTY(EditAnywhere) int32 Seal = 0;
 	UPROPERTY(EditAnywhere) FString Title;
 	UPROPERTY(EditAnywhere) FLinearColor Color = FLinearColor(1.f, 0.2f, 0.1f);
@@ -177,6 +178,8 @@ struct FSutureEnemyRow : public FTableRowBase
 	UPROPERTY(EditAnywhere) TSoftObjectPtr<UAnimSequence> Intro;
 	/** Wild beasts run from players instead of fighting. */
 	UPROPERTY(EditAnywhere) bool bFlees = false;
+	/** Special rules of a boss: see USutureBossLogic. */
+	UPROPERTY(EditAnywhere) FString Logic;
 };
 
 USTRUCT(BlueprintType)
@@ -325,6 +328,8 @@ struct FSutureProfile
 	UPROPERTY() int32 Will = 0;
 	UPROPERTY() int32 Shards = 0;
 	UPROPERTY() int32 Relics = 0;
+	/** Appearance of this class. Saves made before it existed give the original look. */
+	UPROPERTY() FSutureSkin Skin;
 
 	bool Has(int32 Relic) const { return (Relics & Relic) != 0; }
 	int32 Level() const { return 1 + Vitality + Endurance + Power + Will; }

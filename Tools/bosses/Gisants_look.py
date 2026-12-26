@@ -1,0 +1,6 @@
+# Les Gisants: pale limestone with lichen, fresh breaks, traces of gilding, gold thread. The king keeps a warm light, the queen a cold one.
+_S = dict(parent="M_Hero", tex="GisantStone", Tint=(.40, .375, .325), WearColor=(.62, .59, .52), Metal=0, Tiling=1.15, Rough=1., RoughAdd=.02, Contrast=.95, Bump=1., Stain=.75, Scratch=.0, Wear=1.0, Dirt=1.5, DirtColor=(.075, .066, .050), Specular=.35, Crease=0)
+for _n, _t, _g in (("GisantRoi", (.385, .355, .300), (1., .56, .16)), ("GisantReine", (.43, .42, .385), (.30, .62, 1.))):
+    LOOKS[_n] = dict(Stone=mix(_S, Tint=_t), Stone2=mix(_S, Tint=tuple(x * .86 for x in _t), Tiling=1.7, Contrast=.85), Bare=mix(_S, tex="GisantBare", Tint=(.60, .575, .515), WearColor=(.70, .67, .60), Tiling=2.4, Stain=.35, Dirt=.8, Contrast=.7),
+        Trim=dict(tex="Bronze", Tint=(.33, .235, .110), WearColor=(.46, .43, .36), Metal=.45, Tiling=3, Rough=1.2, RoughAdd=.16, Contrast=1., Bump=1.2, Stain=1., Scratch=.2, Wear=1.4, Dirt=1.6, DirtColor=(.07, .06, .045), TrimOn=0),
+        Rivet=dict(Tint=(.86, .54, .16), WearColor=(1., .80, .42), Rough=.8, Dirt=.5), Glow=dict(glow=_g, power=7), Black=dict(Tint=(.012, .011, .010)), Wax=dict(Tint=(.46, .43, .36), WearColor=(.6, .58, .5)))

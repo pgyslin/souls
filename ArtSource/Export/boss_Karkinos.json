@@ -1,0 +1,27 @@
+{
+ "SM_Karkinos_ClawL": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Karkinos_ClawR": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Karkinos_Lid": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Karkinos_Mound": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Karkinos_Stone": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ }
+}

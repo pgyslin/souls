@@ -116,6 +116,12 @@ public:
 	void SetGrade(int32 Grade);
 	FSutureProfile& Profile();
 	void SetPreset(FName Id);
+	/** Appearance saved for a class. */
+	FSutureSkin GetSkin(FName Class) const;
+	/** Saves the appearance, and shows it on the stage of the menu or on the living player, for the whole party. */
+	void SetSkin(FName Class, const FSutureSkin& Skin);
+	/** Keeps the progress decided by the host. The appearance belongs to this machine. */
+	void Keep(const FSutureProfile& P);
 	static USutureGameInstance* Get(const UObject* World);
 
 	UPROPERTY() TObjectPtr<USutureSave> Save;
@@ -161,6 +167,8 @@ public:
 	UPROPERTY(Replicated) bool bInCombat = false;
 	UPROPERTY(Replicated) bool bVictory = false;
 	UPROPERTY(Replicated) TObjectPtr<ASutureEnemy> ActiveBoss;
+	/** Companion of the active boss, for bosses that come together. */
+	UPROPERTY(Replicated) TObjectPtr<ASutureEnemy> SecondBoss;
 	UPROPERTY(Replicated) TObjectPtr<ASutureAnchor> LastAnchor;
 
 	UPROPERTY(Replicated) TArray<FSutureQuestState> Quests;
@@ -176,7 +184,8 @@ public:
 	/** Quest that must be done before the arena of this boss opens, or None if it is open. */
 	FName VeilOf(FName Boss) const;
 	bool HasSeal(int32 Index) const { return (Seals & (1 << Index)) != 0; }
-	bool AllSeals() const { return HasSeal(1) && HasSeal(2) && HasSeal(3); }
+	/** True when every arena but the last one is won. */
+	bool AllSeals() const;
 };
 
 /** Server rules: party, deaths, rest, boss fights and saved progress. */
@@ -198,6 +207,9 @@ public:
 	void OnPlayerDied(ASuturePlayer* Player, ASutureCharacter* Killer);
 	void OnEnemyKilled(ASutureEnemy* Enemy);
 	void RestAt(ASutureAnchor* Anchor, ASuturePlayer* Player);
+	/** Heading from an Anchor to the way ahead. */
+	float RoadYaw(const ASutureAnchor* Anchor) const;
+	FTransform SpawnNear(const AActor* Actor, int32 Index) const;
 	void SetDifficulty(const FSutureDifficulty& D);
 	void BeginBoss(ASutureArena* Arena, ASutureEnemy* Boss);
 	void Announce(const FString& Title, const FString& Sub, FLinearColor Color);
@@ -217,7 +229,6 @@ private:
 	void SettleQuests();
 	void Wipe();
 	void ResetWorld();
-	FTransform SpawnNear(const AActor* Actor, int32 Index) const;
 
 	float CalmTime = 0.f;
 	float WipeTimer = -1.f;
@@ -252,6 +263,7 @@ public:
 
 	UFUNCTION(Server, Reliable) void ServerJoin(const FSutureProfile& Profile);
 	UFUNCTION(Server, Reliable) void ServerLevelUp(ESutureAttribute Attribute);
+	UFUNCTION(Server, Reliable) void ServerSkin(const FSutureSkin& Skin);
 	UFUNCTION(Server, Reliable) void ServerTravel(ASutureAnchor* Anchor);
 	UFUNCTION(Server, Reliable) void ServerDifficulty(FSutureDifficulty D);
 	UFUNCTION(Client, Reliable) void ClientProgress(const FSutureProfile& Profile);

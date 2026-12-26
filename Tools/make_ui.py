@@ -11,7 +11,8 @@ ICONS = """Chevalier templar-shield|Guerrier croc-sword|Voleur hooded-assassin|P
 Chev_A shield-bash|Chev_B anchor|Guer_A spinning-sword|Guer_B earth-crack|Vole_A two-shadows|Vole_B thrown-daggers|Pist_A wolf-trap|Pist_B striking-arrows|Sorc_A star-swirl|Sorc_B falling-star|Cler_A healing|Cler_B sunbeams
 Guns_A gunshot|Guns_B time-bomb|Tiss_A magic-portal|Tiss_B black-hole-bolas|Forg_A fire-breath|Forg_B burning-embers|Mois_A soul|Mois_B screaming|Chro_A stopwatch|Chro_B time-trap
 Flask health-potion|Shard crystal-cluster|Quest scroll-unfurled|Vitality heart-organ|Endurance lungs|Power fist|Will third-eye|Facile feather|Normal crossed-swords|Dur death-skull|Screen tv|Sound sound-on|Game gamepad|Eye eye-of-horus|Keys keyboard
-Fire campfire|Compass compass|Talk conversation|Seal1 anchor|Seal2 spider-face|Seal3 crowned-skull|Seal4 swallower|Party three-friends|Film film-spool|Exit exit-door|Lock padlock|Knobs settings-knobs|Relic star-medal|Book open-book|Map treasure-map|Thread yarn|Swords axe-sword|Light broadsword|Heavy anvil-impact""".replace("\n", "|").split("|")
+Fire campfire|Compass compass|Talk conversation|Seal1 anchor|Seal2 spider-face|Seal3 crowned-skull|Seal4 swallower|Party three-friends|Film film-spool|Exit exit-door|Lock padlock|Knobs settings-knobs|Relic star-medal|Book open-book|Map treasure-map|Thread yarn|Swords axe-sword|Light broadsword|Heavy anvil-impact
+Seal5 crown|Seal6 tombstone|Seal7 crowned-heart|Seal8 crab-claw|Seal9 trident|Seal10 lion""".replace("\n", "|").split("|")
 ICONS = [i.split() for i in ICONS]; COLS, CELL = 9, 224
 if len(sys.argv) > 1:
     z = zipfile.ZipFile(sys.argv[1])

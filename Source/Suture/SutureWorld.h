@@ -54,6 +54,7 @@ class SUTURE_API ASutureArena : public AActor
 
 public:
 	ASutureArena();
+	virtual void PostInitializeComponents() override;
 	virtual void Tick(float Dt) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	void ResetFight();

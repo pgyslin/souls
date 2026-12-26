@@ -140,6 +140,13 @@ attack("Ouro_3", "A_Ouroth_Roar", Type="Pull", Windup=1.4, Recovery=1.0, Damage=
 attack("Ouro_4", "A_Ouroth_Roar", Type="Projectile", Windup=1.0, Recovery=.8, Damage=.6, PoiseDamage=16, Speed=1500, Radius=45, Homing=45, Count=9, Spread=60, Lunge=0, MinRange=400, MaxRange=3200, Cooldown=7, Color=BLOOD, Stamina=0, bArmored="True", Sound="Cast")
 attack("Ouro_5", "A_Ouroth_Slam", Type="Area", Windup=1.1, Recovery=.8, Damage=1.2, PoiseDamage=50, Range=2600, Radius=330, Count=9, Spread=720, Lunge=0, Duration=.75, MaxRange=3000, Cooldown=9, bParryable="False", Color=BLOOD, **B)
 attack("Ouro_6", "A_Ouroth_Claw", Windup=.8, Recovery=.7, Damage=1.35, PoiseDamage=70, Range=560, Angle=160, Lunge=1500, MinRange=700, MaxRange=2200, Cooldown=6, **B)
+# Bosses written apart, one file each in Tools/bosses: attacks at once, FOES and LOCO_SETS as functions called further down.
+import glob
+FOES, LOCO_SETS = {}, {}
+for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "bosses", "*.py"))):
+    if "_" in os.path.basename(f): continue
+    try: exec(compile(open(f, encoding="utf8").read(), f, "exec"), globals())
+    except Exception as e: print("@@ SKIPPED", os.path.basename(f), repr(e))
 # Enemies borrow the effects of a class and keep their own colour. Plain soldiers have none.
 for p, style, color in (("Brut", "Guer", EMBER), ("Aldr", "Guer", BLOOD), ("Vhar", "Chev", GOLD), ("Matr", "Sorc", ARC), ("Fila", "Sorc", ARC), ("Dron", "Sorc", ARC), ("Osri", "Tiss", VOID), ("Ouro", "Mois", BLOOD), ("Arba", "Guns", EMBER)):
     for i, a in at.items():
@@ -156,32 +163,35 @@ def beast(p, walk, bone, hasjog=False):
     r = {k: "" for k in man}
     r.update(Idle=A.format(f"A_{p}_Idle"), WalkF=A.format(f"A_{p}_Walk"), Stagger=A.format(f"A_{p}_Stagger"), GuardBreak=A.format(f"A_{p}_Stagger"), Death=A.format(f"A_{p}_Death"), WalkSpeed=walk, JogSpeed=walk * 2, UpperBone=bone)
     return r
-write("DT_Locos", {"Human": man, "Pistol": pistol, "Knight": {**man, "Idle": A.format("A_Idle_Knight")}, "Spider": beast("Spider", 260, "body"), "Drone": beast("Drone", 200, "body"), "Ouroth": beast("Ouroth", 220, "spine"),
+# Classes with their own stance.
+STANCE = {c: (pistol if c == "Gunslinger" else man) for c in ("Chevalier", "Guerrier", "Clerc", "ForgeAme", "Sorcier", "Moissonneur", "Chronarque", "TisseFaille", "Voleur", "Pisteur", "Gunslinger")}
+write("DT_Locos", {**{n: f() for n, f in LOCO_SETS.items()}, **{c: {**r, "Idle": A.format(f"A_Idle_{c}")} for c, r in STANCE.items()}, "Human": man, "Pistol": pistol, "Knight": {**man, "Idle": A.format("A_Idle_Knight")}, "Spider": beast("Spider", 260, "body"), "Drone": beast("Drone", 200, "body"), "Ouroth": beast("Ouroth", 220, "spine"),
     "Dummy": {**man, "Idle": A.format("A_Npc_Dummy")}, "Hound": {**beast("Hound", 91, "body"), "JogF": A.format("A_Hound_Run"), "JogSpeed": 435}, "Stag": {**beast("Stag", 101, "body"), "JogF": A.format("A_Stag_Run"), "JogSpeed": 560}})
 
 SK = "/Game/Meshes/Characters/SK_{0}.SK_{0}"
 W = "/Game/Meshes/Weapons/SM_{0}.SM_{0}"
 def cls(p, name, desc, weapon, off, hp, st, fo, pw, poise, df, bl, sp, fl, color, ranged=False, loco="Human"):
-    return dict(DisplayName=name, Description=desc, Mesh=SK.format(p), Weapon=W.format(weapon), Offhand=W.format(off) if off else "", Loco=loco, Health=hp, Stamina=st, Focus=fo, Power=pw,
+    return dict(DisplayName=name, Description=desc, Mesh=SK.format(p), Weapon=W.format(weapon), Offhand=W.format(off) if off else "", Loco=p if p in STANCE else loco, Health=hp, Stamina=st, Focus=fo, Power=pw,
         Poise=poise, Defense=df, Block=bl, MoveSpeed=sp, Flasks=fl, Light=arr([f"{p[:4]}_L{i}" for i in (1, 2, 3)]), Heavy=f"{p[:4]}_H", SkillA=f"{p[:4]}_A", SkillB=f"{p[:4]}_B", bRanged=str(ranged), Color=color)
 write("DT_Classes", {
-    "Chevalier": cls("Chevalier", "Chevalier", "Épée et grand bouclier. Encaisse, pare et protège ses alliés.", "Longsword", "KiteShield", 150, 105, 80, 38, 60, .18, .88, 460, 4, GOLD),
-    "Guerrier": cls("Guerrier", "Guerrier", "Espadon à deux mains. Lent, mais chaque coup fait plier l'ennemi.", "Greatsword", "", 160, 115, 70, 31, 70, .12, .62, 460, 4, EMBER),
-    "Voleur": cls("Voleur", "Voleur", "Deux dagues, des coups rapides et un pas dans l'ombre pour frapper de près.", "Dagger", "DaggerL", 110, 125, 90, 28, 35, .04, .45, 530, 5, POISON),
-    "Pisteur": cls("Pisteur", "Pisteur", "Grand arc. Entrave ses proies et couvre le terrain de fer.", "Bow", "", 115, 115, 90, 34, 35, .05, .42, 500, 5, POISON, True),
-    "Sorcier": cls("Sorcier", "Sorcier", "Magie stellaire. Fragile, redoutable à distance.", "Staff", "", 100, 100, 140, 34, 30, .03, .4, 470, 5, ARC, True),
-    "Clerc": cls("Clerc", "Clerc", "Masse et foi. Soigne tout le groupe et punit de loin.", "Mace", "RoundShield", 135, 100, 125, 33, 50, .12, .75, 460, 5, GOLD),
-    "Gunslinger": cls("Gunslinger", "Gunslinger", "Pistolet à rouages. Chaque tir coûte de l'endurance ; de loin, les balles perdent leur force.", "Revolver", "", 112, 120, 90, 24, 35, .05, .42, 510, 5, EMBER, True, "Pistol"),
-    "TisseFaille": cls("TisseFaille", "Tisse-Faille", "Coud l'espace avec sa lame : apparaît sur sa cible et attire les autres.", "RiftBlade", "", 118, 115, 115, 29, 40, .06, .5, 505, 4, VOID),
-    "ForgeAme": cls("ForgeAme", "Forge-Âme", "Gantelet à vapeur d'un monde de fonderies. Brise l'équilibre et crache le feu.", "Gauntlet", "", 148, 110, 85, 26, 65, .14, .66, 465, 4, EMBER),
-    "Moissonneur": cls("Moissonneur", "Moissonneur d'Échos", "Longue faux. Vole la vie et rappelle les voix des mondes morts.", "Scythe", "", 118, 110, 105, 31, 42, .05, .5, 480, 3, BLOOD),
-    "Chronarque": cls("Chronarque", "Chronarque", "Lame d'horloger. Ralentit l'ennemi et vole ses secondes.", "ClockBlade", "", 122, 112, 115, 33, 42, .07, .55, 490, 4, TIME),
+    "Chevalier": cls("Chevalier", "Chevalier", "Épée et grand bouclier. Encaisse, pare et protège ses alliés.", "Chevalier_Weapon", "Chevalier_Shield", 150, 105, 80, 38, 60, .18, .88, 460, 4, GOLD),
+    "Guerrier": cls("Guerrier", "Guerrier", "Espadon à deux mains. Lent, mais chaque coup fait plier l'ennemi.", "Guerrier_Weapon", "", 160, 115, 70, 31, 70, .12, .62, 460, 4, EMBER),
+    "Voleur": cls("Voleur", "Voleur", "Deux dagues, des coups rapides et un pas dans l'ombre pour frapper de près.", "Voleur_Weapon", "Voleur_Left", 110, 125, 90, 28, 35, .04, .45, 530, 5, POISON),
+    "Pisteur": cls("Pisteur", "Pisteur", "Grand arc. Entrave ses proies et couvre le terrain de fer.", "Pisteur_Weapon", "", 115, 115, 90, 34, 35, .05, .42, 500, 5, POISON, True),
+    "Sorcier": cls("Sorcier", "Sorcier", "Magie stellaire. Fragile, redoutable à distance.", "Sorcier_Weapon", "", 100, 100, 140, 34, 30, .03, .4, 470, 5, ARC, True),
+    "Clerc": cls("Clerc", "Clerc", "Masse et foi. Soigne tout le groupe et punit de loin.", "Clerc_Weapon", "Clerc_Shield", 135, 100, 125, 33, 50, .12, .75, 460, 5, GOLD),
+    "Gunslinger": cls("Gunslinger", "Gunslinger", "Pistolet à rouages. Chaque tir coûte de l'endurance ; de loin, les balles perdent leur force.", "Gunslinger_Weapon", "", 112, 120, 90, 24, 35, .05, .42, 510, 5, EMBER, True, "Pistol"),
+    "TisseFaille": cls("TisseFaille", "Tisse-Faille", "Coud l'espace avec sa lame : apparaît sur sa cible et attire les autres.", "TisseFaille_Weapon", "", 118, 115, 115, 29, 40, .06, .5, 505, 4, VOID),
+    "ForgeAme": cls("ForgeAme", "Forge-Âme", "Gantelet à vapeur d'un monde de fonderies. Brise l'équilibre et crache le feu.", "ForgeAme_Weapon", "", 148, 110, 85, 26, 65, .14, .66, 465, 4, EMBER),
+    "Moissonneur": cls("Moissonneur", "Moissonneur d'Échos", "Longue faux. Vole la vie et rappelle les voix des mondes morts.", "Moissonneur_Weapon", "", 118, 110, 105, 31, 42, .05, .5, 480, 3, BLOOD),
+    "Chronarque": cls("Chronarque", "Chronarque", "Lame d'horloger. Ralentit l'ennemi et vole ses secondes.", "Chronarque_Weapon", "", 122, 112, 115, 33, 42, .07, .55, 490, 4, TIME),
 })
 
 def foe(name, mesh, weapon, hp, pw, poise, walk, run, attacks, shards, **k):
     return {**dict(DisplayName=name, Title="", Mesh=SK.format(mesh), Weapon=W.format(weapon) if weapon else "", Offhand="", Loco="Human", Scale=1, CapsuleRadius=40, CapsuleHalfHeight=92, Health=hp, Power=pw, Poise=poise,
-        WalkSpeed=walk, RunSpeed=run, TurnRate=260, Aggro=1500, Leash=4500, AttackDelay=1.3, Shards=shards, Attacks=arr(attacks), Phase2="", Phase3="", Phase2At=0, Phase3At=0, bBoss="False", Seal=0, Color=EMBER, Intro="", bFlees="False"), **k}
+        WalkSpeed=walk, RunSpeed=run, TurnRate=260, Aggro=1500, Leash=4500, AttackDelay=1.3, Shards=shards, Attacks=arr(attacks), Phase2="", Phase3="", Phase2At=0, Phase3At=0, bBoss="False", Seal=0, Color=EMBER, Intro="", bFlees="False", Logic=""), **k}
 write("DT_Enemies", {
+    **{n: f() for n, f in FOES.items()},
     "Husk": foe("Recousu", "Husk", "RustSword", 95, 24, 22, 130, 380, ["Husk_1", "Husk_2"], 32, AttackDelay=1.6),
     "Soldat": foe("Soldat de l'Ancre", "Soldat", "Longsword", 165, 30, 45, 160, 440, ["Sold_1", "Sold_2", "Sold_3"], 60, Offhand=W.format("RoundShield")),
     "Arbaletrier": foe("Tireur à rouages", "Arbaletrier", "Revolver", 105, 27, 26, 150, 400, ["Arba_1", "Arba_2"], 50, Aggro=2100, AttackDelay=1.9, Loco="Pistol"),
@@ -226,33 +236,36 @@ STORY = {
     "Feu": step("Le Dernier Feu", "Passeuse", "Talk", "Tavernier", 1, "Trouver Gaspard à l'auberge du Dernier Feu", "None", 100, closer="Tavernier", offer=[
         "Te voilà debout. Les Ancres ne ramènent pas toujours les gens entiers.",
         "Écoute-moi bien. Ouroth a avalé neuf mondes, et il digère le dixième. Quelqu'un doit descendre dans sa gueule. Ce sera toi.",
-        "Trois sceaux la ferment. Trois gardiens les portent, et un voile protège chacun d'eux. La force seule n'ouvre pas un voile.",
+        "Des sceaux la ferment. Un gardien porte chacun d'eux, et un voile protège les plus vieux. La force seule n'ouvre pas un voile.",
         "Entraîne-toi ici d'abord. Puis suis les lanternes, et va au hameau du Moulin. Gaspard tient l'auberge du Dernier Feu : il entend tout."],
         done=["Entre, entre ! Enfin, reste dehors, le plancher est fatigué.", "C'est la Passeuse qui t'envoie ? Alors tu cherches les gardiens. Je sais des choses sur le premier. Mais ici, rien n'est gratuit."]),
     "Cuirs": step("Du cuir contre un secret", "Tavernier", "Collect", "Molosse", 5, "Rapporter des cuirs de chien au tavernier", "Feu", 200, item="Cuir de chien", hint="Les molosses rôdent par trois autour du hameau.",
         offer=["Des molosses rôdent autour du hameau. Leur cuir est le meilleur de la vallée, quand on enlève les agrafes.", "Rapporte-m'en cinq. Je répare mes outres, et toi tu apprends comment atteindre Vharn."],
         during=["Cinq cuirs, pas un de moins. Les molosses tournent autour du hameau, par groupes de trois."],
-        done=["Regarde-moi cette couture ! Du beau travail. Une promesse est une promesse.", "Vharn garde le fort, à l'ouest d'ici. Son voile ne s'ouvre que devant les insignes de sa garnison.", "Orsène, le forgeron, a coulé ces insignes autrefois. Il travaille au bord de la route, au sud de la Croisée. Va le voir."]),
+        done=["Regarde-moi cette couture ! Du beau travail. Une promesse est une promesse.", "Vharn garde le fort, au sud d'ici. Son voile ne s'ouvre que devant les insignes de sa garnison.", "Orsène, le forgeron, a coulé ces insignes autrefois. Il travaille au bord de la route, au sud de la Croisée. Va le voir."]),
     "Insignes": step("La garnison sans porte", "Forgeron", "Collect", "Soldat", 4, "Prendre des insignes aux soldats du fort", "Cuirs", 300, item="Insigne de la garnison", opens="Vharn", hint="Les soldats gardent la Croisée et le fort, au sud.",
         offer=["Gaspard parle trop. Mais il dit vrai : j'ai coulé les insignes de Vharn.", "Il m'en faut quatre pour refaire une clé. Les soldats du fort les portent encore. Eux ne savent plus pourquoi."],
         during=["Quatre insignes. Les soldats du fort ne les donneront pas."],
         done=["Bouge pas. Un coup, deux coups... Voilà. Ta clé.", "Un conseil sur Vharn. Quand il lève son ancre très haut, écarte-toi : le coup est lent, et il met du temps à se relever. C'est là qu'il faut frapper.", "Et quand le sol devient doré, ne cherche pas à parer. Personne ne pare le sol."]),
     "Vharn": step("Le premier sceau", "None", "Kill", "Vharn", 1, "Vaincre Vharn, Chevalier de l'Ancre", "Insignes", 400, closer="Tavernier", hint="Frappez après son grand coup vertical. Ne parez pas les ondes dorées.",
-        done=["J'ai entendu l'ancre tomber d'ici. Les verres ont tremblé. Le mien était plein, quel gâchis.", "Le deuxième sceau est au nord, dans le ravin. La Matriarche. Elle voit tout ce qui bouge, par des centaines d'yeux.", "Iselin, le guetteur, la surveille depuis sa tour, au nord de la Croisée. Dis-lui que je paie sa prochaine tournée."]),
-    "Yeux": step("Les yeux du ravin", "Veilleur", "Collect", "Drone", 4, "Prendre des yeux aux drones", "Vharn", 300, item="Œil de drone", hint="Les drones volent dans le ravin, au nord.",
+        done=["J'ai entendu l'ancre tomber d'ici. Les verres ont tremblé. Le mien était plein, quel gâchis.", "Mais le bruit a réveillé quelqu'un. Théodoric, le Roi de Bronze. Sa statue veillait sur la prairie, à l'ouest du fort. Elle ne veille plus : elle marche.", "Après lui, va au nord, dans le ravin. La Matriarche y voit tout ce qui bouge. Iselin, le guetteur, la surveille depuis sa tour, au nord de la Croisée. Dis-lui que je paie sa prochaine tournée."]),
+    "Bronze": step("Le roi qui marche", "None", "Kill", "Theodoric", 1, "Vaincre Théodoric, Roi de Bronze", "Vharn", 450, hint="Son bouclier arrête tout ce qui vient de face : contournez-le. Quand le bronze se fend, regardez où vous marchez."),
+    "Yeux": step("Les yeux du ravin", "Veilleur", "Collect", "Drone", 4, "Prendre des yeux aux drones", "Bronze", 300, item="Œil de drone", hint="Les drones volent dans le ravin, au nord.",
         offer=["Gaspard, payer une tournée ? Alors c'est vraiment la fin du monde.", "La Matriarche regarde par ses drones. Rapporte-moi quatre de leurs yeux. Je verrai ce qu'elle voit."],
         during=["Quatre yeux de drone. Vise la lumière, elle ne cligne jamais."],
         done=["Attends... Je la vois. Elle coud. Elle répare des gens qui ne l'ont pas demandé.", "Son voile est branché sur trois vannes, dans le ravin. Ferme-les, et il tombera."]),
     "Vannes": step("Couper le courant", "None", "Find", "Valve", 3, "Fermer les vannes du ravin", "Yeux", 300, opens="Matriarche", hint="Une lueur bleue marque chaque vanne."),
     "Matriarche": step("Le deuxième sceau", "None", "Kill", "Matriarche", 1, "Vaincre la Matriarche des Câbles", "Vannes", 500, closer="Fossoyeuse", hint="Restez près de ses pattes et tuez vite les drones qu'elle appelle. Reculez quand elle se dresse.",
-        done=["Les câbles se sont tus. Merci. Beaucoup de mes morts étaient encore branchés.", "Il reste Osric, au fond de la nécropole, juste à côté. Le Roi Cousu. Sept rois dans une seule couronne, et aucun ne sait plus son nom."]),
-    "Couronne": step("Le nom du roi", "Fossoyeuse", "Collect", "Husk", 5, "Reprendre des éclats de couronne aux carcasses", "Matriarche", 400, item="Éclat de couronne", opens="Osric", hint="Les carcasses errent dans toute la vallée, surtout près de la nécropole.",
-        offer=["Ses serviteurs portent des éclats de la vraie couronne. Le nom du premier roi est gravé dessus.", "Rapporte-m'en cinq, et je lirai ce nom. Un roi qui entend son nom doit ouvrir sa porte."],
+        done=["Les câbles se sont tus. Merci. Beaucoup de mes morts étaient encore branchés.", "Osric dort au fond de la nécropole, juste à côté. Mais deux autres se sont levés avant lui : les Gisants. Un roi et une reine de pierre, qui se tenaient la main depuis mille ans.", "Leur tombeau est ouvert, au bord de la route qui descend ici. Recouche-les, puis reviens me voir."]),
+    "Gisants": step("Ceux qui se tenaient la main", "None", "Kill", "GisantRoi", 1, "Vaincre les Gisants", "Matriarche", 550, hint="La reine prie pour réparer le roi : coupez ses prières. Quand l'un tombe, l'autre prend tous ses pouvoirs."),
+    "Couronne": step("Le nom du roi", "Fossoyeuse", "Collect", "Husk", 5, "Reprendre des éclats de couronne aux carcasses", "Gisants", 400, item="Éclat de couronne", opens="Osric", hint="Les carcasses errent dans toute la vallée, surtout près de la nécropole.",
+        offer=["Ils dorment de nouveau. Merci. Reste Osric, le Roi Cousu. Sept rois dans une seule couronne, et aucun ne sait plus son nom.", "Ses serviteurs portent des éclats de la vraie couronne. Le nom du premier roi est gravé dessus.", "Rapporte-m'en cinq, et je lirai ce nom. Un roi qui entend son nom doit ouvrir sa porte."],
         during=["Il me manque des éclats. Les carcasses les serrent dans leur main, même mortes. Surtout mortes."],
         done=["Os... Osmaël. Il s'appelait Osmaël. Ils ont cousu les autres par-dessus.", "Dis son nom devant le voile, il s'ouvrira. Mais Osric sait disparaître : s'il s'efface, il revient toujours tout près de toi.", "Et il relève les morts pendant le combat. Couche-les d'abord. Avec douceur, si tu peux."]),
-    "Osric": step("Le troisième sceau", "None", "Kill", "Osric", 1, "Vaincre Osric, le Roi Cousu", "Couronne", 600, closer="Tavernier", hint="S'il disparaît, esquivez : il revient en frappant. Tuez d'abord les morts qu'il relève.",
-        done=["Trois sceaux. Trois ! J'avais parié contre toi, tu sais. Je n'ai jamais été aussi content de perdre."]),
-    "Adieu": step("Ce que sait la Passeuse", "Tavernier", "Talk", "Passeuse", 1, "Retrouver la Passeuse au Seuil", "Osric", 300, closer="Passeuse", opens="Ouroth",
+    "Osric": step("Le troisième sceau", "None", "Kill", "Osric", 1, "Vaincre Osric, le Roi Cousu", "Couronne", 600, hint="S'il disparaît, esquivez : il revient en frappant. Tuez d'abord les morts qu'il relève."),
+    "Ecorche": step("Le cœur dans la main", "None", "Kill", "Ecorche", 1, "Vaincre l'Écorché", "Osric", 650, closer="Tavernier", hint="Frappez de face quand il brandit son cœur. Quand un fil vous tient, éloignez-vous ou frappez le cœur.",
+        done=["Tous les sceaux. Tous ! J'avais parié contre toi, tu sais. Je n'ai jamais été aussi content de perdre."]),
+    "Adieu": step("Ce que sait la Passeuse", "Tavernier", "Talk", "Passeuse", 1, "Retrouver la Passeuse au Seuil", "Ecorche", 300, closer="Passeuse", opens="Ouroth",
         offer=["Il reste la gueule. Et là, je ne sais rien. Personne n'en est revenu pour me raconter.", "Sauf une. Retourne au Seuil, et demande à la Passeuse qui elle était avant. L'Ancre t'y mènera."],
         done=["Gaspard a parlé. Bien. J'étais du premier monde. Le premier qu'Ouroth a mangé.", "Je suis sortie de lui en suivant un fil. Prends-le. Il ouvre le dernier voile, et il te ramènera si tu tiens bon.",
               "Ouroth attire ce qu'il veut mordre. Quand il rugit, ne lutte pas : esquive au dernier moment. Quand il se dresse, éloigne-toi de lui.", "Va. Découds-le."]),

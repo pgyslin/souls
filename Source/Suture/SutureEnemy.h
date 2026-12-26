@@ -5,6 +5,7 @@
 #include "SutureEnemy.generated.h"
 
 class ASutureSpawnPoint;
+class USutureBossLogic;
 class UNavigationInvokerComponent;
 
 /** Every enemy and boss. Behaviour comes from its row in DT_Enemies; the server runs the AI. */
@@ -33,13 +34,19 @@ public:
 	bool IsFighting() const { return Target.IsValid() && IsAlive(); }
 	const FSutureEnemyRow* GetRow() const { return Row; }
 	int32 GetPhase() const { return Phase; }
+	USutureBossLogic* GetLogic() const { return Logic; }
+	ASutureCharacter* GetTarget() const { return Target.Get(); }
+	/** Hurts one character with the numbers of an attack that this enemy is not necessarily making. */
+	float Hurt(ASutureCharacter* Who, const FSutureAttackRow& Attack, float Scale, bool bRanged);
+	/** Starts an attack now, whatever the distance. */
+	void Use(FName Attack);
 	/** Set by the tests: takes blows and reacts, but never acts. */
 	bool bPassive = false;
 	/** Training dummies and wild beasts never attack. */
 	bool IsHarmless() const { return Row && Row->Attacks.IsEmpty(); }
 
 	UPROPERTY(ReplicatedUsing = OnRep_EnemyId) FName EnemyId;
-	UPROPERTY(Replicated) uint8 Phase = 1;
+	UPROPERTY(ReplicatedUsing = OnRep_Phase) uint8 Phase = 1;
 	/** Speed of the entrance: slow for the presentation of the first meeting, fast afterwards. */
 	UPROPERTY(Replicated) float EntrancePace = 1.4f;
 	float GetEntranceLength() const { return GetActionLength(); }
@@ -51,6 +58,11 @@ public:
 
 protected:
 	UFUNCTION() void OnRep_EnemyId();
+	UFUNCTION() void OnRep_Phase();
+	UFUNCTION() void OnRep_Logic();
+	UPROPERTY(ReplicatedUsing = OnRep_Logic) TObjectPtr<USutureBossLogic> Logic;
+	virtual void OnAttackStrike(const FSutureAttackRow& Attack) override;
+	virtual void OnDealt(ASutureCharacter* Who, const FSutureAttackRow& Attack, float Damage) override;
 	virtual void OnDamaged(float Amount, ASutureCharacter* From) override;
 	virtual float GetOutgoingScale() const override;
 	virtual float GetTauntPace() const override { return EntrancePace; }
@@ -88,4 +100,5 @@ private:
 	FVector FleeFrom = FVector::ZeroVector;
 	float NextCheck = 0.f;
 	bool bFar = false;
+	bool bLogicReady = false;
 };

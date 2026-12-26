@@ -6,10 +6,12 @@ R = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()); L = 
 MANNY = "/Game/Characters/Mannequins/Meshes/SK_Mannequin"
 VARIANT = {"SK_Fileuse": "SK_Matriarche", "SK_Meneuse": "SK_Molosse"}  # Same bones and clips as another creature.
 OWN = {"SK_Matriarche", "SK_Drone", "SK_Ouroth", "SK_Molosse", "SK_Cerf"}
+# A file Tools/bosses/<Name>.own says that SK_<Name> brings its own skeleton, with the clips A_<Name>_*.fbx.
+OWNERS = [os.path.splitext(os.path.basename(f))[0] for f in glob.glob(R + "Tools/bosses/*.own")]; OWN |= {"SK_" + n for n in OWNERS}
 unreal.load_module("StaticMeshEditor")  # A commandlet does not load it by itself.
 meta = {}
 for f in glob.glob(R + "ArtSource/Export/*.json"): meta.update(json.load(open(f)))
-want = sys.argv[1:]; tasks = []
+want = [x for x in sys.argv[1:] if not x.startswith("--")]; tasks = []
 for f in sorted(x for x in glob.glob(R + "ArtSource/Export/*.fbx") if not os.path.basename(x).startswith("A_")):
     n = os.path.splitext(os.path.basename(f))[0]
     if want and not any(n.startswith(w) for w in want): continue
@@ -37,17 +39,18 @@ for n, folder, sk, t in tasks:
     if sk:
         ms = a.materials; out = []
         for m in ms:
-            mi = f"/Game/Materials/MI_{m.material_slot_name}"
+            mi = f"/Game/Materials/MI_{m.material_slot_name}"; hero = f"/Game/Materials/Hero/MI_{m.material_slot_name}"; mi = hero if L.does_asset_exist(hero) else mi
             if L.does_asset_exist(mi): m.material_interface = unreal.load_asset(mi)
             else: missing.add(str(m.material_slot_name))
             out.append(m)
         a.set_editor_property("materials", out)
         S = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
-        S.regenerate_lod(a, 3, False, False)
+        hero = any("/Hero/" in str(m.material_interface.get_path_name()) for m in out if m.material_interface)  # Playable characters: levels of detail on demand, they take a minute each. Nanite would lose their colours.
+        if not hero or "--lods" in sys.argv: S.regenerate_lod(a, 3, False, False)
         b = a.get_bounds(); unreal.log(f"@@ {n} skeleton={a.skeleton.get_name()} verts={S.get_num_verts(a, 0)} lods={S.get_lod_count(a)} half height={b.box_extent.z:.0f} width={b.box_extent.x:.0f} origin z={b.origin.z:.0f}")
     else:
         for i, m in enumerate(a.static_materials):
-            s = str(m.material_slot_name); mi = f"/Game/Materials/MI_{s}"
+            s = str(m.material_slot_name); mi = f"/Game/Materials/MI_{s}"; hero = f"/Game/Materials/Hero/MI_{s}"; mi = hero if L.does_asset_exist(hero) else mi
             if L.does_asset_exist(mi): a.set_material(i, unreal.load_asset(mi))
             else: missing.add(s)
         k = meta.get(n, {}); body = a.get_editor_property("body_setup"); ns = a.get_editor_property("nanite_settings"); ns.enabled = k.get("nanite", True)
@@ -63,7 +66,7 @@ for n, folder, sk, t in tasks:
 if missing: unreal.log(f"@@ missing materials: {sorted(missing)}")
 
 # Animations made in Blender for the creatures: A_<Set>_<Clip>.fbx
-SETS = {"Drone": "SK_Drone", "Spider": "SK_Matriarche", "Ouroth": "SK_Ouroth", "Hound": "SK_Molosse", "Stag": "SK_Cerf"}
+SETS = {"Drone": "SK_Drone", "Spider": "SK_Matriarche", "Ouroth": "SK_Ouroth", "Hound": "SK_Molosse", "Stag": "SK_Cerf", **{n: "SK_" + n for n in OWNERS}}
 tasks = []
 for f in sorted(glob.glob(R + "ArtSource/Export/A_*.fbx")):
     n = os.path.splitext(os.path.basename(f))[0]; sk = SETS[n.split("_")[1]]

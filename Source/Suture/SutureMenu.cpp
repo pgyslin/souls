@@ -4,6 +4,7 @@
 #include "SutureLife.h"
 #include "SuturePlayer.h"
 #include "SutureSettings.h"
+#include "SutureSkin.h"
 #include "SutureStage.h"
 #include "SutureWidgets.h"
 #include "SutureWorld.h"
@@ -140,7 +141,7 @@ public:
 	SLATE_BEGIN_ARGS(SSutureMenu) {}
 	SLATE_END_ARGS()
 
-	enum EPage { Root, Classes, JoinPage, Rules, Options, Controls, Credits, Ask };
+	enum EPage { Root, Classes, JoinPage, Rules, Options, Controls, Credits, Ask, Look };
 
 	void Construct(const FArguments&, ASuturePlayerController* InPC, ESutureScreen InScreen)
 	{
@@ -167,7 +168,8 @@ public:
 			bShown = true;
 			static const EPage Pages[] = { Root, Classes, JoinPage, Rules, Options, Controls };
 			bStart = true;
-			Go(Pages[FMath::Clamp(Want, 0, 5)]);
+			if (Want == 6) { bStart = false; Page = Classes; OpenLook(); }
+			else Go(Pages[FMath::Clamp(Want, 0, 5)]);
 		}
 		else Go(Root);
 	}
@@ -176,9 +178,28 @@ public:
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual const FSlateBrush* GetFocusBrush() const override { return nullptr; }
 	// Clicks beside the buttons stop here, or the game view would capture the mouse.
-	virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
-	virtual FReply OnMouseButtonUp(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
-	virtual FReply OnMouseWheel(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
+	virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return Page == Look ? FReply::Handled().CaptureMouse(AsShared()) : FReply::Handled(); }
+	virtual FReply OnMouseButtonUp(const FGeometry&, const FPointerEvent&) override { return HasMouseCapture() ? FReply::Handled().ReleaseMouseCapture() : FReply::Handled(); }
+	virtual FReply OnMouseMove(const FGeometry&, const FPointerEvent& E) override
+	{
+		// The character turns with the hand.
+		if (!HasMouseCapture() || Page != Look) return FReply::Unhandled();
+		TurnLook(float(E.GetCursorDelta().X) * -0.45f);
+		return FReply::Handled();
+	}
+	virtual FReply OnMouseWheel(const FGeometry&, const FPointerEvent& E) override { if (Page == Look) ZoomLook(E.GetWheelDelta() > 0.f ? FMath::Max(LookZoom, 1) : 0); return FReply::Handled(); }
+	virtual FReply OnAnalogValueChanged(const FGeometry&, const FAnalogInputEvent& E) override
+	{
+		if (Page != Look || E.GetKey() != EKeys::Gamepad_RightX) return FReply::Unhandled();
+		Stick = FMath::Abs(E.GetAnalogValue()) > 0.2f ? E.GetAnalogValue() : 0.f;
+		return FReply::Handled();
+	}
+	virtual FReply OnKeyUp(const FGeometry&, const FKeyEvent& E) override
+	{
+		if (Page != Look || (E.GetKey() != EKeys::A && E.GetKey() != EKeys::E)) return FReply::Unhandled();
+		(E.GetKey() == EKeys::A ? bTurnLeft : bTurnRight) = false;
+		return FReply::Handled();
+	}
 	virtual FReply OnFocusReceived(const FGeometry&, const FFocusEvent& E) override
 	{
 		const TSharedPtr<SWidget> W = Aim.IsValid() ? Aim.Pin() : First.Pin();
@@ -187,17 +208,33 @@ public:
 	virtual void OnFocusChanging(const FWeakWidgetPath& Old, const FWidgetPath& New, const FFocusEvent& E) override
 	{
 		SCompoundWidget::OnFocusChanging(Old, New, E);
-		if (New.IsValid() && Stops.ContainsByPredicate([&](const FStop& S) { return S.W.Pin() == New.GetLastWidget(); })) Aim = New.GetLastWidget();
+		if (!New.IsValid()) return;
+		const FStop* S = Stops.FindByPredicate([&](const FStop& Q) { return Q.W.Pin() == New.GetLastWidget(); });
+		if (!S) return;
+		Aim = New.GetLastWidget();
+		// Away from the samples, the character wears what was kept.
+		if (Page == Look && S->Col < 10) TryLook(-1);
 	}
 
+	virtual FReply OnPreviewMouseButtonDown(const FGeometry&, const FPointerEvent&) override { bByKeys = false; return FReply::Unhandled(); }
 	virtual FReply OnPreviewKeyDown(const FGeometry&, const FKeyEvent& E) override
 	{
 		const FKey K = E.GetKey();
+		bByKeys = true;
 		if (Page == Options || Page == Controls)
 		{
 			const bool bLeft = K == EKeys::Gamepad_LeftShoulder || K == EKeys::PageUp, bRight = K == EKeys::Gamepad_RightShoulder || K == EKeys::PageDown;
 			if (bLeft || bRight) { PlayUi(PC.Get(), TEXT("Tab")); SetTab((Tab + (bRight ? 1 : 4)) % 5); return FReply::Handled(); }
 			if (K == EKeys::Gamepad_FaceButton_Top || K == EKeys::F5) { ResetTab(); return FReply::Handled(); }
+		}
+		if (Page == Look)
+		{
+			const bool bLeft = K == EKeys::Gamepad_LeftShoulder || K == EKeys::PageUp, bRight = K == EKeys::Gamepad_RightShoulder || K == EKeys::PageDown;
+			if (bLeft || bRight) { ZoomLook((LookZoom + (bRight ? 1 : 2)) % 3); return FReply::Handled(); }
+			if (K == EKeys::A) { bTurnLeft = true; return FReply::Handled(); }
+			if (K == EKeys::E) { bTurnRight = true; return FReply::Handled(); }
+			if ((K == EKeys::R || K == EKeys::Gamepad_FaceButton_Left) && !E.IsRepeat()) { RandomLook(); return FReply::Handled(); }
+			if ((K == EKeys::F5 || K == EKeys::Gamepad_FaceButton_Top) && !E.IsRepeat()) { ResetLook(); return FReply::Handled(); }
 		}
 		return FReply::Unhandled();
 	}
@@ -206,6 +243,9 @@ public:
 		if (E.GetKey() == EKeys::Escape || E.GetKey() == EKeys::Gamepad_FaceButton_Right || E.GetKey() == EKeys::Gamepad_Special_Right)
 		{
 			PlayUi(PC.Get(), TEXT("Back"));
+			// From the samples, the first step goes back to the parts.
+			const FStop* S = Page == Look ? Stops.FindByPredicate([&](const FStop& Q) { return Q.W == Aim && Q.Col >= 10; }) : nullptr;
+			if (const TSharedPtr<SWidget> Part = S ? PartRows[LookPart].Pin() : nullptr) return FReply::Handled().SetUserFocus(Part.ToSharedRef(), EFocusCause::SetDirectly);
 			Back();
 			return FReply::Handled();
 		}
@@ -220,6 +260,12 @@ public:
 		const FStop* From = Stops.FindByPredicate([&](const FStop& S) { return S.W.Pin() == Now; });
 		if (D == EUINavigation::Next || D == EUINavigation::Previous) return FNavigationReply::Stop();
 		if (!From) { const TSharedPtr<SWidget> F = First.Pin(); return F ? FNavigationReply::Explicit(F) : FNavigationReply::Stop(); }
+		if (Page == Look && (D == EUINavigation::Left || D == EUINavigation::Right))
+		{
+			// Between the parts and their samples: to the part that is open, and to the sample that is kept.
+			if (D == EUINavigation::Left && From->Col == 10) if (const TSharedPtr<SWidget> W = PartRows[LookPart].Pin()) return FNavigationReply::Explicit(W);
+			if (D == EUINavigation::Right && From->Col < 10) if (const TSharedPtr<SWidget> W = Kept_.Pin()) return FNavigationReply::Explicit(W);
+		}
 		const FStop* Best = nullptr;
 		float Score = MAX_flt;
 		const bool bRows = D == EUINavigation::Up || D == EUINavigation::Down;
@@ -259,6 +305,7 @@ public:
 		Body_->SetRenderOpacity(E);
 		Body_->SetRenderTransform(FSlateRenderTransform(FVector2f((1.f - E) * -34.f, 0.f)));
 		Dark = FMath::FInterpTo(Dark, 1.f, Dt, 7.f);
+		if (Page == Look) if (const float Turn = Stick * -160.f + (bTurnLeft ? 130.f : 0.f) - (bTurnRight ? 130.f : 0.f); Turn != 0.f) TurnLook(Turn * FMath::Min(Dt, 0.05f));
 		if (Trial > 0.f && (Trial -= Dt) <= 0.f) KeepWindow(false);
 		// A command left waiting gives up by itself.
 		if (!Waiting.IsNone() && (WaitFor -= Dt) <= 0.f) { FSutureInput::Get()->StopListening(); Waiting = NAME_None; Help = Usual(); }
@@ -279,7 +326,8 @@ private:
 		Age = 0.f;
 		Help.Reset();
 		Stops.Reset(); First.Reset(); Aim.Reset(); Row = 0;
-		if (Screen == ESutureScreen::Main) { if (To == Classes) ASutureStage::Show(PC.Get(), GI->Save->LastClass); else ASutureStage::Hide(PC.Get()); }
+		if (Screen == ESutureScreen::Main) { if (To == Classes || To == Look) ASutureStage::Show(PC.Get(), GI->Save->LastClass); else ASutureStage::Hide(PC.Get()); }
+		LookDoor.Reset(); Kept_.Reset(); bTurnLeft = bTurnRight = false; Stick = 0.f;
 		TSharedRef<SWidget> W = SNullWidget::NullWidget;
 		switch (To)
 		{
@@ -289,6 +337,7 @@ private:
 		case Options: case Controls: Page = Options; if (To == Controls) Tab = 4; W = PageOptions(); break;
 		case Credits: W = PageCredits(); break;
 		case Ask: W = PageAsk(); break;
+		case Look: W = PageLook(); break;
 		default: W = Screen == ESutureScreen::Main ? PageMain() : Screen == ESutureScreen::Pause ? PagePause() : Screen == ESutureScreen::Anchor ? PageAnchor() : PageVictory(); break;
 		}
 		Body_->SetContent(W);
@@ -309,6 +358,7 @@ private:
 	void Back()
 	{
 		if (Trial > 0.f) { KeepWindow(false); return; }
+		if (Page == Look) { LeaveLook(false); return; }
 		if (Page != Root) { if (Page != Ask) GI->Store(); Go(Page == Ask ? AskFrom : Root); return; }
 		if (Screen != ESutureScreen::Main && PC.IsValid()) PC->CloseScreen();
 	}
@@ -395,6 +445,7 @@ private:
 		const bool bMenu = Screen == ESutureScreen::Main;
 		float Reach = 0.34f, Full = 0.f, Right = 0.f;
 		if (Page == Classes) { Reach = 0.25f; Right = 0.31f; }
+		else if (Page == Look) Reach = bMenu ? 0.42f : 0.22f;
 		else if (Page == Options || Page == Controls) { Reach = 0.70f; Full = 0.30f; }
 		else if (Page == Rules || Page == JoinPage || Page == Credits) { Reach = 0.62f; Full = 0.12f; }
 		else if (Page == Ask) { Reach = 0.f; Full = 0.70f; }
@@ -412,7 +463,9 @@ private:
 		const float Y = S.Y - 27.f;
 		FString H = Page == Root && Screen == ESutureScreen::Main ? TEXT("{Accept}  choisir") : TEXT("{Accept}  choisir        {Cancel}  retour");
 		if (Page == Options) H = TEXT("{PageLeft} {PageRight}  page        {Change}  changer        {Reset}  valeurs d'origine        {Cancel}  retour");
-		Pen.Rich(H, 78.f, Y, Body(13, EFace::Medium), Dim * 1.35f, 23.f);
+		if (Page == Look) H = Stage() ? TEXT("{Accept}  choisir      {Turn}  tourner      {PageLeft} {PageRight}  vue      {Random}  au hasard      {Reset}  origine      {Cancel}  retour") : TEXT("{Accept}  choisir      {Turn}  tourner      {Random}  au hasard      {Reset}  origine      {Cancel}  retour");
+		// On this page the line runs over the sunlit ground.
+		Pen.Rich(H, 78.f, Y, Body(13, EFace::Medium), Page == Look ? Bone : Dim * 1.35f, 23.f);
 		if (Screen == ESutureScreen::Main) Pen.Text(FString::Printf(TEXT("version %s"), GSutureVersion), S.X - 34.f, Y - 9.f, Body(12), Dim, 1.f);
 		if (!Told.IsEmpty())
 		{
@@ -533,7 +586,10 @@ private:
 			if (R->Light.Num()) Show(TEXT("Légère"), TEXT(""), IconOf("Light"), R->Light[0]);
 			Show(TEXT("Lourde"), TEXT(""), IconOf("Heavy"), R->Heavy);
 			for (const FName S : { R->SkillA, R->SkillB }) if (const FSutureAttackRow* A = Data->Attack(S)) Show(A->DisplayName, FString::Printf(TEXT("%.0f vol., %.0f s"), A->Focus, A->Cooldown), IconOf(S), S);
-			Info->AddSlot().AutoHeight().Padding(0, 12, 0, 4)[ Words(TEXT("Nom"), Body(13, EFace::Italic), Dim * 1.6f) ];
+			TSharedRef<SWidget> Door = Btn(TEXT("Apparence"), [this]() { OpenLook(); }, IconOf("Thread"), true, 10, FString(), 15, 372.f);
+			LookDoor = Door;
+			Info->AddSlot().AutoHeight().Padding(0, 8, 0, 0)[ Door ];
+			Info->AddSlot().AutoHeight().Padding(0, 10, 0, 4)[ Words(TEXT("Nom"), Body(13, EFace::Italic), Dim * 1.6f) ];
 			Info->AddSlot().AutoHeight()[ TextField(GI->Save->PlayerName, [this](const FString& S) { GI->Save->PlayerName = S.Left(20); }, 10, 356.f) ];
 			Info->AddSlot().AutoHeight().Padding(0, 14, 0, 0)[ Btn(bStart ? TEXT("Commencer") : TEXT("Valider"), [this]()
 			{
@@ -547,6 +603,182 @@ private:
 		return SNew(SOverlay)
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(FMargin(58, 20, 0, 50))[ Column(List, 1.f) ]
 			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(FMargin(0, 20, 46, 50))[ SNew(SBox).WidthOverride(376.f)[ Info ] ];
+	}
+
+	// --- Appearance --------------------------------------------------------
+
+	FName LookClass() const
+	{
+		const ASuturePlayerState* PS = Screen == ESutureScreen::Main ? nullptr : PC->GetPlayerState<ASuturePlayerState>();
+		return PS ? PS->Profile.Class : GI->Save->LastClass;
+	}
+	/** Opens the page. The way back leads where it was opened. */
+	void OpenLook()
+	{
+		LookFrom = Page;
+		Worn = Draft = GI->GetSkin(LookClass());
+		LookPart = 0; LookTry = -1; LookZoom = 0;
+		while (LookPart < 7 && !SutureSkins::Has(LookClass(), ESutureSkinPart(LookPart))) ++LookPart;
+		Go(Look);
+		if (ASutureStage* S = Stage()) S->Study(true);
+		else if (const ASuturePlayer* P = Screen == ESutureScreen::Main ? nullptr : PC->Body())
+		{
+			// In play the camera comes round to the face.
+			OldEye = PC->GetControlRotation();
+			PC->SetControlRotation(FRotator(-6.f, P->GetActorRotation().Yaw + 155.f, 0.f));
+		}
+		FString Lacks;
+		for (int32 i = 0; i < 8; ++i) if (!SutureSkins::Has(LookClass(), ESutureSkinPart(i))) Lacks += TEXT(" ") + SutureSkins::PartName(ESutureSkinPart(i));
+		UE_LOG(LogSuture, Display, TEXT("[LOOK] open %s %s lacks:%s"), *LookClass().ToString(), *Draft.ToString(), *Lacks);
+	}
+	void LeaveLook(bool bKeep)
+	{
+		if (bKeep) GI->SetSkin(LookClass(), Draft);
+		UE_LOG(LogSuture, Display, TEXT("[LOOK] %s %s"), bKeep ? TEXT("keep") : TEXT("cancel"), *GI->GetSkin(LookClass()).ToString());
+		const bool bLost = !bKeep && Draft != Worn;
+		if (!bKeep) Draft = Worn;
+		LookTry = -1;
+		Dress(Draft);
+		if (ASutureStage* S = Stage()) S->Study(false);
+		else if (Screen != ESutureScreen::Main) PC->SetControlRotation(OldEye);
+		Go(LookFrom);
+		if (LookDoor.IsValid()) { First = LookDoor; Refocus(); }
+		if (bKeep) Say(TEXT("Apparence gardée."), 2.5f); else if (bLost) Say(TEXT("Changements abandonnés."), 2.5f);
+	}
+	ASutureStage* Stage() const { return Screen == ESutureScreen::Main ? ASutureStage::Find(PC.Get()) : nullptr; }
+	void Dress(const FSutureSkin& S)
+	{
+		if (ASutureStage* T = Stage()) T->Preview(S);
+		else if (ASuturePlayer* P = Screen == ESutureScreen::Main ? nullptr : PC->Body()) P->PreviewSkin(S);
+	}
+	/** The character tries a sample. -1: what was chosen. */
+	void TryLook(int32 Choice)
+	{
+		if (Choice == LookTry) return;
+		LookTry = Choice;
+		FSutureSkin S = Draft;
+		if (Choice >= 0) SutureSkins::Value(S, ESutureSkinPart(LookPart)) = uint8(Choice);
+		Dress(S);
+	}
+	void PickLook(int32 Choice)
+	{
+		SutureSkins::Value(Draft, ESutureSkinPart(LookPart)) = uint8(Choice);
+		LookTry = -1;
+		TryLook(Choice);
+		FindKept();
+		PlayUi(PC.Get(), TEXT("Bind"));
+		UE_LOG(LogSuture, Display, TEXT("[LOOK] pick %s"), *Draft.ToString());
+	}
+	void WholeLook(const FSutureSkin& S, const TCHAR* What)
+	{
+		Draft = S;
+		LookTry = -1;
+		Dress(Draft);
+		FindKept();
+		UE_LOG(LogSuture, Display, TEXT("[LOOK] %s %s"), What, *Draft.ToString());
+	}
+	void RandomLook() { PlayUi(PC.Get(), TEXT("Bind")); WholeLook(SutureSkins::Random(LookClass()), TEXT("random")); }
+	void ResetLook() { PlayUi(PC.Get(), TEXT("Bind")); WholeLook(FSutureSkin(), TEXT("origin")); }
+	void TurnLook(float Degrees)
+	{
+		if (ASutureStage* S = Stage()) S->Turn(Degrees);
+		else if (Screen != ESutureScreen::Main) PC->SetControlRotation(PC->GetControlRotation() + FRotator(0.f, Degrees, 0.f));
+	}
+	void ZoomLook(int32 To)
+	{
+		ASutureStage* S = Stage();
+		if (!S || To == LookZoom) return;
+		// The weapon hangs on the side of the panel: this quarter of a turn brings it forward.
+		if (To == 2) S->Turn(-60.f); else if (LookZoom == 2) S->Turn(60.f);
+		LookZoom = To;
+		S->Zoom(To);
+		PlayUi(PC.Get(), TEXT("Tab"));
+		UE_LOG(LogSuture, Display, TEXT("[LOOK] view %d"), To);
+	}
+
+	static EStuff StuffOf(int32 Part) { static const EStuff All[] = { EStuff::Metal, EStuff::Metal, EStuff::Cloth, EStuff::Cloth, EStuff::Leather, EStuff::Glow, EStuff::Emblem, EStuff::Wear }; return All[FMath::Clamp(Part, 0, 7)]; }
+	struct FTile { EStuff Stuff; int32 Cell; FLinearColor Dye; };
+	/** Picture of one choice. */
+	FTile TileOf(int32 Part, int32 Choice) const
+	{
+		const ESutureSkinPart P = ESutureSkinPart(Part);
+		const TArray<FSutureSkinOption>& L = SutureSkins::Options(P);
+		FTile T{ StuffOf(Part), Choice, Choice == 0 ? SutureSkins::Original(LookClass(), P) : L.IsValidIndex(Choice) ? L[Choice].Swatch : FLinearColor::Gray };
+		if (T.Stuff == EStuff::Emblem) { T.Cell = Choice - 1; if (Choice == 0) T.Stuff = EStuff::None; }
+		if (T.Stuff == EStuff::Wear)
+		{
+			static const int32 Steps[] = { 1, 0, 2, 3 };
+			static const FLinearColor Tints[] = { FLinearColor(0.42f, 0.41f, 0.40f), FLinearColor(0.58f, 0.58f, 0.60f), FLinearColor(0.34f, 0.31f, 0.28f), FLinearColor(0.27f, 0.17f, 0.11f) };
+			T.Cell = Steps[FMath::Clamp(Choice, 0, 3)]; T.Dye = Tints[FMath::Clamp(Choice, 0, 3)];
+		}
+		return T;
+	}
+	int32 Chosen(int32 Part) const { FSutureSkin S = Draft; return SutureSkins::Value(S, ESutureSkinPart(Part)); }
+	FString NameOf(int32 Part, int32 Choice) const { const TArray<FSutureSkinOption>& L = SutureSkins::Options(ESutureSkinPart(Part)); return L.IsValidIndex(Choice) ? L[Choice].Name : FString(); }
+	void FindKept() { const int32 C = Chosen(LookPart); Kept_.Reset(); for (const FStop& S : Stops) if (S.Col >= 10 && (S.Row - 100) * 5 + S.Col - 10 == C) Kept_ = S.W; }
+
+	void SetPart(int32 Part)
+	{
+		if (Part == LookPart) return;
+		LookPart = Part;
+		FillShelf();
+	}
+	/** Samples of the part that is open. */
+	void FillShelf()
+	{
+		Stops.RemoveAll([](const FStop& S) { return S.Col >= 10; });
+		const float Size = 58.f;
+		TSharedRef<SVerticalBox> V = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[ Words(SutureSkins::PartName(ESutureSkinPart(LookPart)), Title(18), FLinearColor(1.f, 0.72f, 0.40f)) ]
+			+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Font(Body(16, EFace::Medium)).ColorAndOpacity(Bone).ShadowOffset(FVector2D(1, 1)).ShadowColorAndOpacity(FLinearColor(0, 0, 0, 0.85f)).Text_Lambda([this]() { return FText::FromString(NameOf(LookPart, LookTry >= 0 ? LookTry : Chosen(LookPart))); }) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[ Seam(Size * 5.f, true) ];
+		const int32 N = SutureSkins::Options(ESutureSkinPart(LookPart)).Num();
+		TSharedPtr<SHorizontalBox> Line;
+		for (int32 i = 0; i < N; ++i)
+		{
+			if (i % 5 == 0) V->AddSlot().AutoHeight()[ SAssignNew(Line, SHorizontalBox) ];
+			const FTile T = TileOf(LookPart, i);
+			TSharedRef<SSutureSample> W = SNew(SSutureSample).Name(NameOf(LookPart, i)).Stuff(T.Stuff).Cell(T.Cell).Dye(T.Dye).Origin(i == 0).Size(Size).World(PC.Get())
+				.Selected_Lambda([this, i, Part = LookPart]() { return Chosen(Part) == i; }).OnAim([this, i]() { TryLook(i); }).OnPick([this, i]() { PickLook(i); });
+			Stops.Add({ TWeakPtr<SWidget>(W), 10 + i % 5, 100 + i / 5 });
+			Line->AddSlot().AutoWidth()[ W ];
+		}
+		Shelf->SetContent(V);
+		FindKept();
+	}
+
+	TSharedRef<SWidget> PageLook()
+	{
+		const FName Class = LookClass();
+		const FSutureClassRow* R = USutureData::Get(PC.Get())->Class(Class);
+		TArray<TSharedRef<SWidget>> I;
+		I.Add(Head(TEXT("APPARENCE"), R ? FString::Printf(TEXT("%s. Chaque Rescapé garde sa propre tenue."), *R->DisplayName) : FString(), 350.f));
+		for (int32 i = 0; i < int32(ESutureSkinPart::Num); ++i)
+		{
+			const bool bHas = SutureSkins::Has(Class, ESutureSkinPart(i));
+			TSharedRef<SSutureButton> B = Stop<SSutureButton>(SNew(SSutureButton).Label(SutureSkins::PartName(ESutureSkinPart(i))).Note_Lambda([this, i, bHas]() { return bHas ? NameOf(i, Chosen(i)) : FString(TEXT("absent")); })
+				.FontSize(14).Width(372.f).Height(37.f).Enabled(bHas).Selected_Lambda([this, i]() { return LookPart == i; }).World(PC.Get()).Sound(TEXT("Tab")).MouseAims(false).OnAim([this, i]() { SetPart(i); })
+				.OnPick([this, i]() { SetPart(i); if (bByKeys) if (const TSharedPtr<SWidget> W = Kept_.Pin()) FSlateApplication::Get().SetAllUserFocus(W, EFocusCause::Navigation); })
+				.Mark([this, i, bHas](FPen& Pen, float X, float Y, float D) { if (!bHas) return; const FTile T = TileOf(i, Chosen(i)); Pen.Sample(T.Stuff, T.Cell, X, Y, D, T.Dye); if (T.Stuff == EStuff::None) Pen.Icon(IconOf("Thread"), X + 3.f, Y + 3.f, D - 6.f, Bone * 0.8f); }));
+			PartRows[i] = B;
+			I.Add(B);
+		}
+		I.Add(Gap(12.f));
+		I.Add(Btn(TEXT("Au hasard"), [this]() { RandomLook(); }, IconOf("Compass"), true, 0, FString(), 15, 372.f, TEXT("Tick")));
+		I.Add(Btn(TEXT("Origine"), [this]() { ResetLook(); }, IconOf("Relic"), true, 0, FString(), 15, 372.f, TEXT("Tick")));
+		I.Add(Btn(TEXT("Valider"), [this]() { LeaveLook(true); }, IconOf("Fire"), true, 0, FString(), 15, 372.f));
+		I.Add(Btn(TEXT("Retour"), [this]() { LeaveLook(false); }, IconOf("Exit"), true, 0, FString(), 15, 372.f, TEXT("Back")));
+		First = PartRows[LookPart];
+		// In play the character stands in the middle: the samples go to the other side.
+		const bool bMenu = Screen == ESutureScreen::Main;
+		TSharedRef<SWidget> Page_ = SNew(SBox).HAlign(bMenu ? HAlign_Left : HAlign_Fill).VAlign(VAlign_Center).Padding(FMargin(58, 20, bMenu ? 0 : 58, 50))
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(372.f)[ Column(I, 0.f) ] ]
+			+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(bMenu ? HAlign_Left : HAlign_Right).VAlign(VAlign_Top).Padding(18, 92, 0, 0)[ Cloth(SAssignNew(Shelf, SBox).WidthOverride(290.f).HeightOverride(316.f), FMargin(22, 20)) ]
+		];
+		FillShelf();
+		return Page_;
 	}
 
 	// --- Join --------------------------------------------------------------
@@ -945,6 +1177,7 @@ private:
 		I.Add(Btn(TEXT("Difficulté"), [this]() { Go(Rules); }, IconOf("Dur"), PC->HasAuthority()));
 		I.Add(Btn(TEXT("Réglages"), [this]() { Go(Options); }, IconOf("Knobs")));
 		I.Add(Btn(TEXT("Commandes"), [this]() { Go(Controls); }, IconOf("Keys")));
+		if (PC->Body()) I.Add(Btn(TEXT("Apparence"), [this]() { OpenLook(); }, IconOf("Thread")));
 		I.Add(Btn(TEXT("Menu principal"), [this]() { Question(TEXT("Quitter la partie"), PC->HasAuthority() ? TEXT("La progression est gardée depuis la dernière Ancre. La partie se ferme pour tout le groupe.") : TEXT("Votre personnage garde ses Éclats et son niveau."), TEXT("Revenir au menu"), [this]() { GI->BackToMenu(); }); }, IconOf("Exit")));
 		return SNew(SOverlay) + SOverlay::Slot()[ Left(Column(I)) ]
 			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(FMargin(0, 20, 60, 50))[ Sheet() ];
@@ -968,7 +1201,12 @@ private:
 		const FVector Pool = P ? FVector(P->MaxHealth, P->MaxStamina, P->MaxFocus) : FVector(R->Health, R->Stamina, R->Focus);
 		const float Power = P ? P->Power : R->Power;
 		const int32 Seals = GS->Seals;
-		V->AddSlot().AutoHeight().Padding(0, 14, 0, 0)[ SNew(SSuturePaint).Size(FVector2D(W, 122)).Draw([Pr, Pool, Power, Seals](FPen& Pen, const FVector2f& S)
+		// Only the guardians of this map: five seals on a line.
+		TArray<int32> Here;
+		for (TActorIterator<ASutureArena> It(PC->GetWorld()); It; ++It) if (It->Seal > 0) Here.AddUnique(It->Seal);
+		Here.Sort();
+		const float More = Here.Num() > 5 ? 36.f : 0.f;
+		V->AddSlot().AutoHeight().Padding(0, 14, 0, 0)[ SNew(SSuturePaint).Size(FVector2D(W, 122 + More)).Draw([Pr, Pool, Power, Seals, Here, More](FPen& Pen, const FVector2f& S)
 		{
 			struct FLine { FName Icon; const TCHAR* Name; int32 Level; FString Value; };
 			const FLine L[4] = { { "Vitality", TEXT("Vitalité"), Pr.Vitality, FString::Printf(TEXT("%.0f vie"), Pool.X) }, { "Endurance", TEXT("Endurance"), Pr.Endurance, FString::Printf(TEXT("%.0f"), Pool.Y) }, { "Power", TEXT("Puissance"), Pr.Power, FString::Printf(TEXT("%.0f"), Power) }, { "Will", TEXT("Volonté"), Pr.Will, FString::Printf(TEXT("%.0f"), Pool.Z) } };
@@ -981,10 +1219,10 @@ private:
 				Pen.Text(L[i].Value, 240.f, Y, Body(14), Dim * 1.6f, 1.f);
 			}
 			Pen.Text(TEXT("Sceaux"), 300.f, 0, Body(14, EFace::Italic), Dim * 1.6f);
-			for (int32 i = 1; i <= 4; ++i) { const bool bOn = (Seals & (1 << i)) != 0; Pen.Icon(IconOf(FName(*FString::Printf(TEXT("Seal%d"), i))), 300.f + (i - 1) * 46.f, 22.f, 32.f, bOn ? Ember : FLinearColor(0.10f, 0.09f, 0.085f)); }
-			Pen.Text(TEXT("Reliques"), 300.f, 64.f, Body(14, EFace::Italic), Dim * 1.6f);
+			for (int32 i = 0; i < FMath::Min(Here.Num(), 10); ++i) { const bool bOn = (Seals & (1 << Here[i])) != 0; Pen.Icon(IconOf(FName(*FString::Printf(TEXT("Seal%d"), Here[i]))), 300.f + (i % 5) * 46.f, 22.f + (i / 5) * 36.f, 32.f, bOn ? Ember : FLinearColor(0.10f, 0.09f, 0.085f)); }
+			Pen.Text(TEXT("Reliques"), 300.f, 64.f + More, Body(14, EFace::Italic), Dim * 1.6f);
 			static const FName Gifts[5] = { "Vitality", "Power", "Endurance", "Will", "Flask" };
-			for (int32 i = 0; i < 5; ++i) Pen.Icon(IconOf(Gifts[i]), 300.f + i * 42.f, 88.f, 27.f, Pr.Has(1 << i) ? Side : FLinearColor(0.10f, 0.09f, 0.085f));
+			for (int32 i = 0; i < 5; ++i) Pen.Icon(IconOf(Gifts[i]), 300.f + i * 42.f, 88.f + More, 27.f, Pr.Has(1 << i) ? Side : FLinearColor(0.10f, 0.09f, 0.085f));
 		}) ];
 		V->AddSlot().AutoHeight().Padding(0, 8, 0, 4)[ Seam(W, true) ];
 		TSharedRef<SVerticalBox> Q = SNew(SVerticalBox);
@@ -1051,6 +1289,7 @@ private:
 			Ways.Add(Btn(It->DisplayName, [this, A]() { if (A.IsValid()) PC->ServerTravel(A.Get()); PC->CloseScreen(); }, IconOf("Fire"), true, 0, Far, 16, 476.f, TEXT("Start")));
 		}
 		if (Ways.Num()) { I.Add(Words(TEXT("Voyager"), Title(16), FLinearColor(1.f, 0.72f, 0.40f))); I.Add(SNew(SBox).MaxDesiredHeight(170.f)[ SNew(SScrollBox).ScrollBarThickness(FVector2D(4, 4)).ScrollWhenFocusChanges(EScrollWhenFocusChanges::AnimatedScroll) + SScrollBox::Slot()[ Column(Ways, 0.f) ] ]); I.Add(Gap(6.f)); }
+		if (PC->Body()) I.Add(Btn(TEXT("Apparence"), [this]() { OpenLook(); }, IconOf("Relic"), true, 0, FString(), 17, 476.f));
 		I.Add(Btn(TEXT("Se lever"), [this]() { PC->CloseScreen(); }, IconOf("Exit"), true, 0, FString(), 17, 476.f, TEXT("Back")));
 		return Left(Column(I, 1.f), 64.f);
 	}
@@ -1078,7 +1317,17 @@ private:
 	TArray<FSutureLanGame> Games;
 	FString Status, Help, Told;
 	float ToldFor = 0.f, Age = 0.f, Dark = 0.f, Trial = 0.f;
-	EPage Page = Root, AskFrom = Root;
+	EPage Page = Root, AskFrom = Root, LookFrom = Classes;
+	/** Worn: skin when the page opened. Draft: what is chosen so far. */
+	FSutureSkin Worn, Draft;
+	TSharedPtr<SBox> Shelf;
+	TWeakPtr<SWidget> PartRows[8], Kept_, LookDoor;
+	int32 LookPart = 0, LookTry = -1, LookZoom = 0;
+	float Stick = 0.f;
+	/** The last choice came from a key or a button, not from the mouse. */
+	bool bByKeys = true;
+	FRotator OldEye = FRotator::ZeroRotator;
+	bool bTurnLeft = false, bTurnRight = false;
 	FString AskHead, AskText, AskYes;
 	TFunction<void()> AskFn;
 	bool bStart = true;

@@ -31,7 +31,9 @@ public:
 	/** Applies class, level and equipment from the player state. */
 	void ApplyProfile(bool bRefill);
 	/** Body of a class without a player behind it, for the menu. */
-	void ShowAs(FName Class);
+	void ShowAs(FName Class, const FSutureSkin& Skin = FSutureSkin());
+	/** Appearance on this screen only. Free when nothing changes. */
+	void PreviewSkin(const FSutureSkin& Skin);
 	void ShowAttack(FName Attack, float Yaw);
 
 	// --- Input -------------------------------------------------------------
@@ -94,6 +96,8 @@ private:
 
 	const FSutureClassRow* ClassRow = nullptr;
 	FName LoadedClass;
+	/** Appearance worn now. The dynamic materials live in the meshes. */
+	FSutureSkin Skin;
 	TWeakObjectPtr<ASutureCharacter> LockTarget;
 	TMap<FName, float> CooldownEnds;
 	ESutureInput Buffered = ESutureInput::None;

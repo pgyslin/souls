@@ -64,7 +64,7 @@ class Env:
                 um, vm = (a + b) / 2, (j + .5) * bh
                 if hole and hole(um, vm, (b - a) / 2, bh / 2): continue
                 if top and vm > top(um) + s.r.normal() * .12: continue
-                p, t, o = [np.asarray(x, float) for x in f(um, vm)]; C.append(p + o * s.r.uniform(-.035, .035)); S.append((b - a - .018, depth * s.r.uniform(.9, 1.1), bh - .018)); R.append([t, o, np.cross(t, o) if np.cross(t, o)[2] > 0 else -np.cross(t, o)])
+                p, t, o = [np.asarray(x, float) for x in f(um, vm)]; C.append(p + o * s.r.uniform(-.035, .035)); S.append((b - a - .018, depth * s.r.uniform(.9, 1.1), bh - .018)); t = t if np.cross(t, o)[2] > 0 else -t; R.append([t, o, np.cross(t, o)])  # Never a mirrored frame: it would turn the blocks inside out.
         s.blocks(C, S, R, mat, **k)
     def flat(s, a, b, z0, H, mat="Brick", sides=(1, -1), thick=.9, hole=None, top=None, fill=True, **k):
         """Two-faced straight wall from a to b."""

@@ -3,6 +3,7 @@
 # Usage: PLAYERS=2 VIEW=1 Tools/play.sh "host options" ["client 1 options" "client 2 options" ...]
 # VIEW is the number of instances that render; the others run without a window. EXE overrides the program.
 cd "$(dirname "$0")/.."
+. Tools/turn.sh; take $([ -n "$EXE" ] && echo packaged || echo game)
 N=${PLAYERS:-1}; VIEW=${VIEW:-1}; LIMIT=${LIMIT:-240}; TAG=${TAG:-t}
 ENG="/c/Program Files/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor.exe"
 PIDS=()

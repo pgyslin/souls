@@ -1,7 +1,7 @@
 """Designs the Val Cousu: terrain heights, paint, and the position of every object. Output: ArtSource/World/*.
 Units are metres, x east, y south (as in Unreal), z up."""
 import numpy as np, json, os, math, sys
-from scipy.ndimage import gaussian_filter, map_coordinates, distance_transform_edt
+from scipy.ndimage import gaussian_filter, map_coordinates, distance_transform_edt, maximum_filter
 from PIL import Image, ImageDraw
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ArtSource", "World"); os.makedirs(OUT, exist_ok=True)
 rng = np.random.default_rng(77); HALF = 512.; STEP = 1.6; N = int(2 * HALF / STEP) + 1; ax = np.linspace(-HALF, HALF, N); X, Y = np.meshgrid(ax, ax, indexing="ij")
@@ -41,6 +41,10 @@ def flat(c, r0, r1, z, box=None):
     global H
     d = np.hypot(X - c[0], Y - c[1]) if box is None else np.hypot(np.maximum(np.abs(X - c[0]) - box[0], 0), np.maximum(np.abs(Y - c[1]) - box[1], 0)); w = sm(r1, r0, d); H = H * (1 - w) + z * w
 flat(START, 14, 40, 15); flat((-34, 372), 5, 14, 13); flat(CROSS, 16, 40, 5); flat((-292, 60), 4, 34, ZF, (58, 44)); flat((300, 60), 27, 40, ZR); flat((NECRO[0], NECRO[1] - 22), 6, 36, ZN, (56, 62)); flat(MAW, 30, 46, ZM)
+# Arenas of the six buried kings, on places where the way was empty. Name, seal, centre, radius, height (None keeps the ground), heading of the entrance.
+KINGS = dict(Karkinos=(8, 46, 330, 22, None, -134), Theodoric=(5, -291, -93, 25, 11.1, 64), Oceanus=(9, 139, 302, 25, None, 162), Gisants=(6, -26, -134, 21, 9.2, 109), Aion=(10, -152, -75, 25, 30.4, -21), Ecorche=(7, 16, -260, 25, 9.2, 90))
+for n_, (_, x_, y_, r_, z_, _) in KINGS.items():
+    if z_ is not None: flat((x_, y_), r_ + 1, r_ * 2, z_)
 # Mirror lake: knee deep, so that everybody can wade through it. Islands carry the great tree and some ruins.
 LAKE = (98, 314, 3.1); rl = np.hypot((X - LAKE[0]) / 1.25, Y - LAKE[1]) + 6 * fbm(36, 301, 3); w = sm(98, 50, rl)
 bed = LAKE[2] - .46 * sm(49, 38, rl) - .10 * sm(30, 10, rl) + 1.5 * sm(47, 66, rl) + .05 * fbm(7, 311, 2); H = H * (1 - w) + w * bed
@@ -48,6 +52,13 @@ ISLES = ((104, 306, 9.5, 1.5), (76, 330, 5, .8), (128, 334, 6, 1.), (118, 282, 5
 for a, b, r, z in ISLES: q = np.hypot(X - a, Y - b) + 1.2 * fbm(6, 321, 2); H = np.maximum(H, np.where(q < r * 1.8, LAKE[2] - .5 + (z + .5) * sm(r * 1.8, r * .45, q), -99))
 P_ = np.zeros((N, N))
 for k, c in curves.items(): d, z = dist(c); w = sm(17, 3.2, d); H = H * (1 - w) + w * (z + .12 * fbm(9, 91, 2)); P_ = np.maximum(P_, sm(4.6, 1.4, d + 1.4 * fbm(8, 95, 2)))
+# Trails to the buried kings: narrower than the road, they follow the ground and only soften it.
+TRAILS = dict(Karkinos=[(18, 301), (27, 310), (35, 319)], Theodoric=[(-224, 61), (-226, 5), (-255, -40), (-280, -70)], Gisants=[(-39, -102), (-33, -114)], Aion=[(-45, -110), (-66, -122), (-84, -116), (-92, -98), (-110, -92), (-129, -84)], Ecorche=[(23, -101), (28, -160), (22, -210), (16, -235)])
+SOFT = gaussian_filter(H, 6)
+for k, P in TRAILS.items():
+    c = curve([(a, b, SOFT[int(round((a + HALF) / STEP)), int(round((b + HALF) / STEP))]) for a, b in P]); c[-1, 2] = KINGS[k][4] or c[-1, 2]; c[:, 2] = np.interp(np.arange(len(c)), [0, len(c) * .25, len(c) * .5, len(c) * .75, len(c) - 1], c[[0, len(c) // 4, len(c) // 2, len(c) * 3 // 4, -1], 2]); d, z = dist(c); w = sm(9, 2.2, d) * (P_ < .05); w = gaussian_filter(w, .8); H = H * (1 - w) + w * z; P_ = np.maximum(P_, .8 * sm(3.2, 1.0, d + 1.2 * fbm(8, 96, 2)))
+for n_, (_, x_, y_, r_, z_, _) in KINGS.items():
+    if z_ is not None: flat((x_, y_), r_ - 1, r_ + 4, z_)
 H = gaussian_filter(H, .7)
 g0, g1 = np.gradient(H, STEP); slope = np.hypot(g0, g1); NZ = 1 / np.sqrt(1 + slope ** 2)
 rock = sm(.62, 1.05, slope + .22 * fbm(14, 101, 3)); ash = sm(165, 105, dm + 18 * fbm(30, 111, 3)) * .95; P_ = np.maximum(P_, .75 * sm(26, 12, np.hypot(X, Y - 120)))
@@ -66,18 +77,29 @@ def h(x, y): return float(map_coordinates(H, [[(x + HALF) / STEP], [(y + HALF) /
 at = lambda A, x, y: map_coordinates(A, [(np.asarray(x) + HALF) / STEP, (np.asarray(y) + HALF) / STEP], order=1, mode="nearest")
 # --- Objects: [mesh, x, y, z, pitch, yaw, roll, scale]; yaw 0 keeps the front towards +y here (Blender -Y) ---
 S = []; keep = []; flames = []; spawns = []; anchors = []; arenas = []; props = []
+WIDE = dict(Machine=4., Pylon=2.5, Coil=2.5)  # Half width of the heavy pieces: on a slope they stand on the lowest corner.
 def put(m, x, y, yaw=0., z=None, s=1., pitch=0., roll=0., r=0.):
+    if z is None and m in WIDE: z = min(h(x + a * WIDE[m] * s, y + b * WIDE[m] * s) for a in (-1, 0, 1) for b in (-1, 0, 1))
     S.append([m, round(x, 2), round(y, 2), round(h(x, y) if z is None else z, 2), pitch, round(yaw, 1), roll, round(s, 3)]); 
     if r: keep.append((x, y, r))
 def flame(x, y, dz=1.5, c="ember", i=30, r=11, flick=True): flames.append([round(x, 2), round(y, 2), round(h(x, y) + dz, 2), c, i, r, flick])
-def brazier(x, y): put("Brazier", x, y, rng.uniform(0, 360), r=1); flame(x, y)
+GX_, GY_ = np.gradient(H, STEP); TILT = np.degrees(np.arctan(np.hypot(GX_, GY_)))
+def rest(x, y, limit=20., reach=14.):
+    """Nearest place where a thing can stand: some wishes fall on a wall of the terrain."""
+    if float(at(TILT, [x], [y])[0]) < limit: return x, y
+    d = np.hypot(X - x, Y - y); ok = (maximum_filter(TILT, 3) < limit) & (d < reach) & (P_ < .15)
+    for a, b, c in keep: ok &= np.hypot(X - a, Y - b) > c + 2
+    assert ok.any(), ("no flat ground", x, y)
+    i = np.unravel_index(np.argmin(np.where(ok, d, 1e9)), d.shape); q = float(X[i]), float(Y[i]); print(f"moved {x:.0f},{y:.0f} to {q[0]:.1f},{q[1]:.1f}"); return q
+def brazier(x, y): x, y = rest(x, y); put("Brazier", x, y, rng.uniform(0, 360), r=1); flame(x, y)
 def lamp(x, y, yaw=0): put("Lamp", x, y, yaw, r=1); a = math.radians(yaw); flame(x + .9 * math.cos(a), y + .9 * math.sin(a), 3.1, "gold", 22, 9, False)
 def foe(e, x, y, yaw=0): spawns.append([e, x, y, round(h(x, y), 2), yaw])
-def anchor(i, name, x, y, yaw=0): anchors.append([i, name, x, y, round(h(x, y), 2), yaw]); keep.append((x, y, 5))
+def anchor(i, name, x, y, yaw=0): x, y = rest(x, y, 12.); anchors.append([i, name, x, y, round(h(x, y), 2), yaw]); keep.append((x, y, 5))
 def arena(b, seal, x, y, r, yaw, needs=False): arenas.append([b, seal, x, y, round(h(x, y), 2), r, yaw, needs]); keep.append((x, y, r + 1))
 def line(m, a, b, L, alt=None, p=0., yaw=0., s=1.):
+    """Row of pieces of length L, stretched a little so that no gap stays between them."""
     a, b = np.array(a, float), np.array(b, float); d = np.linalg.norm(b - a); n = max(1, round(d / L)); t = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
-    for i in range(n): q = a + (b - a) * (i + .5) / n; put(alt if alt and rng.random() < p else m, *q, t + yaw, z=min(h(*(a + (b - a) * u / n)) for u in (i, i + .5, i + 1)) , s=s, r=5.5)
+    for i in range(n): q = a + (b - a) * (i + .5) / n; put(alt if alt and rng.random() < p else m, *q, t + yaw, z=min(h(*(a + (b - a) * u / n)) for u in (i, i + .5, i + 1)) , s=s, r=5.5); S[-1][7] = [round(max(1., d / n / L) * s, 3), s, s]
 # 1. Lande des Rescapes
 anchor("Lande", "Lande des Rescapés", -34, 378, 0); put("GiantAnchor", -95, 335, 25, z=h(-95, 335) - 3, pitch=0, roll=14, r=13); put("Hull", 62, 352, 200, z=h(62, 352) - 1.2, roll=9, r=19); put("Monolith", -66, 398, 30, r=2.5); put("Monolith", -8, 425, -40, s=.8, r=2.5)
 for x, y, w in ((-14, 345, 40), (4, 305, -30), (52, 268, 80)):
@@ -87,7 +109,7 @@ for x, y, w in ((-14, 345, 40), (4, 305, -30), (52, 268, 80)):
 put("House", 58, 208, 100, r=7); put("House", -28, 196, -20, r=7); put("Crates", -20, 206, 20, r=2); [brazier(*p) for p in ((-24, 384), (-42, 384), (26, 262), (-8, 150))]; [foe("Husk", *p) for p in ((8, 312, 90), (24, 288, 90), (38, 240, 90), (28, 226, 80), (4, 176, 90))]; foe("Soldat", 22, 200, 90); foe("Drone", 50, 285, 120)
 # The lake: the great sewn tree on its island, drowned ruins, and the wreck on the shore.
 lx, ly = ISLES[0][:2]; put("SutureTree", lx, ly, 40, s=1., r=8); flame(lx, ly, 7, "gold", 240, 34, False); keep.append((lx, ly, 6))
-for m, x, y, w, z, s, p in (("ArchRuin", 126, 292, 24, -.5, .9, 0), ("PillarBroken", 84, 288, 40, -.3, 1.2, 0), ("PillarBroken", 91, 281, 10, -.35, 1., 6), ("Pillar", 100, 276, 70, -.4, 1., 0), ("GothicStatue", 76.5, 330.5, 200, -.1, 2., 0), ("Pillar", 142, 316, 10, -.4, .9, 0), ("PillarBroken", 138, 326, 100, -.3, 1.1, 0), ("GiantGear", 62, 318, 60, -2.6, .8, 0), ("StandingStone", 128, 334, 20, -.1, 1.5, 0), ("StandingStone", 72, 296, 80, -.1, 1.2, 0)): put(m, x, y, w, z=h(x, y) + z, s=s, pitch=p, r=4)
+for m, x, y, w, z, s, p in (("ArchRuin", 108, 342, 24, -.5, .9, 0), ("PillarBroken", 84, 288, 40, -.3, 1.2, 0), ("PillarBroken", 91, 281, 10, -.35, 1., 6), ("Pillar", 100, 276, 70, -.4, 1., 0), ("GothicStatue", 76.5, 330.5, 200, -.1, 2., 0), ("Pillar", 112, 329, 10, -.4, .9, 0), ("PillarBroken", 150, 333, 100, -.3, 1.1, 0), ("GiantGear", 80, 300, 60, -2.6, .8, 0), ("StandingStone", 128, 334, 20, -.1, 1.5, 0), ("StandingStone", 72, 296, 80, -.1, 1.2, 0)): put(m, x, y, w, z=h(x, y) + z, s=s, pitch=p, r=4)
 # 2. Crossroads
 anchor("Croisee", "Croisée des Mondes", 0, 128); put("Observatory", 46, 92, 150, r=9); put("GiantGear", -34, 150, 30, z=h(-34, 150) - 3, roll=12, r=8); put("Pylon", 30, 158, 20, r=4); put("Coil", -30, 92, 0, r=4); [lamp(*p) for p in ((-9, 112, 0), (12, 130, 90), (8, 106, 200))]; put("PillarBroken", 16, 116, 40, r=3); put("Tower", -58, 60, 0, r=6); foe("Husk", -52, 112, 0); foe("Soldat", -92, 118, 0); foe("Husk", 60, 128, 180); foe("Arbaletrier", -118, 108, 0)
 # 3. Fortress of Vharn: gate to the east, keep to the west, arena in the court.
@@ -98,17 +120,17 @@ put("Gate", E_, fy, -90, z=ZF, r=9); [put("Tower", x, y, rng.uniform(0, 360), z=
 [brazier(fx + x, fy + y) for x, y in ((11, -15), (11, 15), (36, -9), (36, 9), (-34, -14), (-34, 14), (-14, -22), (-14, 22), (66, -7), (66, 7))]; [put("Crates", fx + x, fy + y, w, z=ZF, r=2.5) for x, y, w in ((48, 33, 20), (44, -33, 80), (20, 34, 140))]; put("House", fx + 30, fy + 31, 0, z=ZF, r=7); put("House", fx + 28, fy - 31, 180, z=ZF, r=7); put("Machine", fx - 2, fy - 35, 0, z=ZF, r=6); put("Coil", fx - 34, fy + 33, 0, z=ZF, r=4)
 put("GiantAnchor", W_ - 30, fy - 20, -70, z=h(W_ - 30, fy - 20) - 4, roll=-10, r=14); anchor("Fort", "Porte de Vharn", E_ + 24, fy + 12); [foe(*p) for p in (("Soldat", E_ + 40, fy + 4, 0), ("Soldat", fx + 46, fy - 6, 0), ("Husk", fx + 42, fy + 9, 0), ("Arbaletrier", fx + 24, fy - 20, 0), ("Arbaletrier", fx + 26, fy + 21, 0), ("Brute", fx + 24, fy, 0), ("Soldat", fx + 18, fy + 10, 0))]
 # 4. Ravine of the cables
-py = [(120, 215), (165, 235), (228, 215), (292, 150), (345, 110), (350, 30), (330, -40), (258, 30), (240, 95)]
+py = [(120, 215), (165, 235), (228, 215), (292, 150), (345, 110), (350, 30), (330, -40), (258, 30), (244, 103)]
 for i, p in enumerate(py): put("Pylon", *p, rng.uniform(0, 90), r=4)
 def span(a, b, za, zb):
-    d = math.hypot(b[0] - a[0], b[1] - a[1]); S.append(["CableSpan", (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (za + zb) / 2, round(math.degrees(math.atan2(zb - za, d)), 1), round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])), 1), 0, [round(d / 40, 3), 1, round(d / 40, 3)]])
+    d = math.hypot(b[0] - a[0], b[1] - a[1]); S.append(["CableSpan", (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (za + zb) / 2, round(math.degrees(math.atan2(zb - za, d)), 1), round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])), 1), 0, [round(d / 40, 3), 1, 1]])
 for a, b in zip(py, py[1:] + py[:1]): [span(a, b, h(*a) + k, h(*b) + k) for k in (16, 20)]
 for a, b in ((0, 6), (2, 7), (3, 8), (4, 7), (5, 8), (3, 7)): span(py[a], py[b], h(*py[a]) + 18, h(*py[b]) + 18)
 arena("Matriarche", 2, 300, 60, 22, 90); put("PlazaMetal", 300, 60, 0, z=ZR); anchor("Ravin", "Ravin des Câbles", 176, 196)
-for x, y, w in ((205, 192, 60), (262, 128, 160), (322, 92, 200), (278, 32, -40), (312, 8, 20)): put("Machine", x + 0, y, w, s=.9, r=6)
-for x, y, w in ((150, 204, 20), (234, 150, -50), (286, 26, 60), (318, 30, 120), (290, -30, 80)): put("Pipe", x, y, w, r=4)
+for x, y, w in ((205, 192, 60), (262, 128, 160), (322, 92, 200), (284, 41, -40), (312, 8, 20)): put("Machine", x + 0, y, w, s=.9, r=6)
+for x, y, w in ((150, 204, 20), (234, 150, -50), (290, 18, 60), (318, 30, 120), (290, -30, 80)): put("Pipe", x, y, w, r=4)
 for x, y, w in ((248, 160, 120), (326, 70, -80), (270, 60, 90)): put("PipeEnd", x, y, w, r=4); flame(x, y, 1.8, "ember", 40, 13)
-[put("Coil", *p, r=4) for p in ((276, 84), (324, 40))]; [flame(*p, 9, "arc", 120, 26) for p in ((276, 84), (324, 40))]; put("GiantGear", 330, 60, 90, z=ZR - 2, r=8); put("GiantGear", 262, 78, 40, z=ZR - 1, roll=20, r=8)
+[put("Coil", *p, r=4) for p in ((276, 84), (320, 44))]; [flame(*p, 9, "arc", 120, 26) for p in ((276, 84), (320, 44))]; put("GiantGear", 330, 60, 90, z=ZR - 2, r=8); put("GiantGear", 262, 78, 40, z=ZR - 1, roll=20, r=8)
 [lamp(*p) for p in ((120, 168, 0), (190, 180, 90), (238, 135, 200), (276, 100, 30), (292, -8, 0))]; [foe(*p) for p in (("Husk", 108, 160, 180), ("Drone", 135, 186, 180), ("Soldat", 160, 184, 180), ("Drone", 222, 178, 150), ("Drone", 232, 160, 150), ("Brute", 250, 132, 110), ("Arbaletrier", 262, 104, 110), ("Drone", 300, -10, 90), ("Husk", 288, -32, 90), ("Soldat", 262, -62, 0))]
 # 5. Necropolis of the stitched king
 nx, ny = NECRO; a0 = ny + 40; a1 = ny - 84
@@ -119,18 +141,35 @@ for i in range(-4, 5):
     for j in range(8):
         x, y = nx + i * 5.2 + (2.6 if j % 2 else 0), ny + 32 - j * 5.4
         if abs(x - nx) > 5 and math.hypot(x - nx, y - cy) > 25 and all(math.hypot(x - a, y - b) > c + 1 for a, b, c in keep if c < 20): put(f"Tomb{rng.choice([1, 1, 1, 2, 3])}", x, y, rng.uniform(-8, 8), z=ZN, r=1.3)
-[brazier(nx + x, ny + y) for x, y in ((-5, 36), (5, 36), (-6, 6), (6, 6), (-6, -18), (6, -18), (-9, -72), (9, -72))]; [flame(nx + s * 26, cy + 18 * k, 3, "void", 40, 14, False) for s in (-1, 1) for k in (-1, 1)]; [foe(*p) for p in (("Husk", nx - 2, ny + 24, 90), ("Husk", nx + 9, ny + 14, 90), ("Husk", nx - 11, ny + 8, 90), ("Soldat", nx + 3, ny + 2, 90), ("Brute", nx, ny - 14, 90), ("Arbaletrier", nx - 14, ny - 8, 90), ("Husk", -40, -40, 90), ("Soldat", -36, -86, 90), ("Drone", -62, -130, 90), ("Husk", -82, -160, 90))]
+[brazier(nx + x, ny + y) for x, y in ((-5, 36), (5, 36), (-6, 6), (6, 6), (-6, -18), (6, -18), (-9, -72), (9, -72))]; [flame(nx + s * 26, cy + 18 * k, 3, "void", 40, 14, False) for s in (-1, 1) for k in (-1, 1)]; [foe(*p) for p in (("Husk", nx - 2, ny + 24, 90), ("Husk", nx + 9, ny + 14, 90), ("Husk", nx - 11, ny + 8, 90), ("Soldat", nx + 3, ny + 2, 90), ("Brute", nx, ny - 14, 90), ("Arbaletrier", nx - 14, ny - 8, 90), ("Husk", -40, -40, 90), ("Soldat", -36, -86, 90), ("Drone", -72, -128, 90), ("Husk", -82, -160, 90))]
 # 6. The maw of Ouroth
 def glow(x, y, r, c, i):  # Lights high above an arena, so that fights stay readable.
     for k in range(3): a = 2.1 * k + .6; flame(x + r * math.cos(a), y + r * math.sin(a), 10, c, i, 42, False)
-glow(300, 60, 15, "arc", 420); glow(nx, cy, 15, "void", 160); glow(*MAW, 18, "void", 420); glow(fx - 14, fy, 13, "gold", 160)
-mx, my = MAW; arena("Ouroth", 4, mx, my, 28, 130, True); anchor("Gueule", "Gueule d'Ouroth", 156, -206)
+glow(300, 60, 15, "arc", 420); glow(nx, cy, 15, "void", 160); glow(*MAW, 18, "void", 210); glow(fx - 14, fy, 13, "gold", 160)
+mx, my = MAW; arena("Ouroth", 4, mx, my, 28, 130, True); anchor("Gueule", "Gueule d'Ouroth", 180, -270)
 for i in range(16): a = 2 * math.pi * i / 16; dgap = abs((math.degrees(a) - 124 + 540) % 360 - 180); dgap > 16 and put("RibArch", mx + 40 * math.cos(a), my + 40 * math.sin(a), math.degrees(a) , z=ZM - 1, s=rng.uniform(.95, 1.3), r=4)
 for i in range(30): a = 2 * math.pi * (i + rng.uniform(0, .7)) / 30; d = rng.uniform(33, 38); abs((math.degrees(a) - 124 + 540) % 360 - 180) > 15 and put("Tooth", mx + d * math.cos(a), my + d * math.sin(a), math.degrees(a) + 90, z=ZM - .5, s=rng.uniform(.45, .95), r=1.5)
 for i in range(26):
     a, d = rng.uniform(0, 2 * math.pi), rng.uniform(46, 98); x, y = mx + d * math.cos(a), my + d * math.sin(a)
     if at(P_, [x], [y])[0] < .1 and all(math.hypot(x - q, y - b) > c + 2 for q, b, c in keep if c < 25): put(rng.choice(["Tentacle", "FleshMound", "EyePod", "FleshMound", "Tooth"]), x, y, rng.uniform(0, 360), z=h(x, y) - .4, s=rng.uniform(.8, 1.5), r=4)
-[flame(mx + 36 * math.cos(a), my + 36 * math.sin(a), 4, "blood" if i % 2 else "void", 130, 24, True) for i, a in enumerate(np.linspace(0, 2 * math.pi, 9)[:-1])]; [foe(*p) for p in (("Soldat", 48, -106, 180), ("Husk", 78, -124, 180), ("Husk", 84, -132, 180), ("Brute", 112, -152, 150), ("Drone", 138, -182, 130), ("Drone", 146, -190, 130), ("Husk", 172, -246, 120), ("Husk", 180, -250, 120))]; [brazier(*p) for p in ((150, -198), (163, -214), (60, -102))]
+[flame(mx + 36 * math.cos(a), my + 36 * math.sin(a), 4, "blood" if i % 2 else "void", 130, 24, True) for i, a in enumerate(np.linspace(0, 2 * math.pi, 9)[:-1])]; [foe(*p) for p in (("Soldat", 48, -106, 180), ("Husk", 78, -124, 180), ("Husk", 84, -132, 180), ("Brute", 112, -152, 150), ("Drone", 138, -182, 130), ("Drone", 146, -190, 130), ("Husk", 172, -246, 120), ("Husk", 180, -250, 120))]; [brazier(*p) for p in ((118, -138), (190, -278), (62, -94))]
+# 7. The six buried kings: a floor, ruins on the rim, fires at the entrance.
+def rim(n, r, f, gap=26, a0=0.):  # Calls f(x, y, angle) around a centre, except in front of the entrance.
+    for i in range(n):
+        a = a0 + 360 * i / n
+        if abs((a - yaw_ + 540) % 360 - 180) > gap: f(x_ + r * math.cos(math.radians(a)), y_ + r * math.sin(math.radians(a)), a, i)
+OPEN = ("Theodoric", "Gisants", "Ecorche")  # Only the bosses that are finished: a missing one would close the last door for ever.
+for n_, (seal_, x_, y_, r_, z_, yaw_) in KINGS.items():
+    if n_ not in OPEN: keep.append((x_, y_, r_ + 1)); continue
+    arena({"Gisants": "GisantRoi"}.get(n_, n_), seal_, x_, y_, r_, yaw_); e_ = math.radians(yaw_)
+    for s in (-1, 1): brazier(x_ + (r_ + 4) * math.cos(e_ + s * .24), y_ + (r_ + 4) * math.sin(e_ + s * .24))
+    if n_ in TRAILS: lamp(*[q + 2.2 for q in TRAILS[n_][0]], yaw_)
+    if n_ == "Theodoric": put("PlazaRound", x_, y_, 0, z=z_ - .02, s=r_ / 20); rim(12, r_ + 3.5, lambda x, y, a, i: put("PillarBroken" if i % 3 == 1 else "Pillar", x, y, a, r=2)); rim(4, r_ + 9, lambda x, y, a, i: put("ArchRuin", x, y, a + 90, z=h(x, y) - .4, r=6), a0=45); glow(x_, y_, 15, "gold", 170)
+    if n_ == "Gisants": put("PlazaTomb", x_, y_, 0, z=z_ - .02); rim(8, r_ + 3, lambda x, y, a, i: put("Obelisk" if i % 2 else "PillarBroken", x, y, a, r=2)); rim(14, r_ + 7, lambda x, y, a, i: put(f"Tomb{1 + i % 3}", x, y, a + 90 + 9 * (i % 3 - 1), r=1.3)); glow(x_, y_, 14, "void", 150)
+    if n_ == "Ecorche": put("PlazaTomb", x_, y_, 0, z=z_ - .02, s=r_ / 21); rim(16, r_ + 4, lambda x, y, a, i: put("Tooth" if i % 2 else "RibArch", x, y, a + (90 if i % 2 else 0), z=z_ - .6, s=.55 + .12 * (i % 3), r=2.5)); glow(x_, y_, 15, "blood", 170)
+    if n_ == "Aion": put("PlazaRound", x_, y_, 0, z=z_ - .02, s=r_ / 20); rim(12, r_ + 3, lambda x, y, a, i: put("StandingStone", x, y, a + 90, z=h(x, y) - .3, s=1.5 + .2 * (i % 3), r=2)); glow(x_, y_, 15, "gold", 190)
+    if n_ == "Oceanus": rim(7, r_ + 2, lambda x, y, a, i: put("PillarBroken" if i % 2 else "Pillar", x, y, a * 3, z=h(x, y) - .4, s=1.1, pitch=(i % 3 - 1) * 6, r=2), gap=40); glow(x_, y_, 15, "arc", 150)
+    if n_ == "Karkinos": rim(5, r_ + 3, lambda x, y, a, i: put("GiantAnchor" if i == 2 else "PillarBroken", x, y, a, z=h(x, y) - (3.5 if i == 2 else .4), roll=12 if i == 2 else 0, s=.7 if i == 2 else 1., r=3), gap=40); glow(x_, y_, 13, "gold", 130)
 for x, y, z, w in ((250, -420, 95, 0), (90, -380, 120, 50), (330, -240, 135, 100), (160, -160, 150, 200), (-260, -380, 140, 20), (380, 260, 130, 70), (-420, 260, 120, 140), (0, 0, 190, 300)): S.append(["WorldShard", x, y, z, rng.uniform(-14, 14), w, rng.uniform(-14, 14), round(rng.uniform(.9, 1.9), 2)])
 # Wayside ruins
 for x, y, w, m in ((-70, 300, 10, "WallBroken"), (-150, 180, 60, "ArchRuin"), (96, 236, 0, "TowerBroken"), (-120, 60, 30, "WallBroken"), (30, 20, 80, "WallBroken"), (-60, -60, 10, "ArchRuin"), (10, -70, 130, "Monolith"), (90, -90, 0, "Monolith"), (-180, -60, 40, "TowerBroken"), (190, 20, 0, "Tower"), (-10, -160, 40, "Mausoleum"), (60, -190, 20, "GiantGear"), (-215, 190, 50, "House"), (-140, 230, 200, "House")): put(m, x, y, w, z=h(x, y) - .4, r=8)

@@ -149,9 +149,12 @@ def solve(clip, t):
             if not b.endswith("_" + s_): continue
             pose = IDLE if src == "open" else PISTOL
             use = b.replace("index", "middle") if src == "fist" and "metacarpal" not in b else b
-            out[b] = (L0[b][0], Rot.from_quat(pose[use]["l"][3:]))
+            if src == "fist": use = use[:-1] + "r"  # Both hands close in the same way.
+            curl = GRIP.get(b[-4:-2], 0) if src == "fist" and not b.startswith("thumb") and "metacarpal" not in b else 0
+            out[b] = (L0[b][0], Rot.from_quat(pose[use]["l"][3:]) * Rot.from_rotvec([0, 0, -np.radians(curl)]))
     return out, W
 
+GRIP = {"01": 16, "02": 12, "03": 22}  # Degrees added to the borrowed fist, which was loose.
 # --- Clips -------------------------------------------------------------------
 # Blows land at 0.45 unless noted. Two-handed clips use two=1.
 V = lambda *a: a
@@ -235,6 +238,18 @@ def breathe(base, n=5, a=1.0, length=3.2, **k):
         ks.append((i / (n - 1), dict(base, p=(b["p"][0] + .4 * a * np.sin(2 * np.pi * i / (n - 1)), b["p"][1], b["p"][2] - .5 * a * w), s=(b["s"][0], b["s"][1] - 1.0 * a * w, b["s"][2]), R=(b["R"][0], b["R"][1], b["R"][2] + .8 * a * w), L=(b["L"][0], b["L"][1], b["L"][2] + .8 * a * w))))
     return Clip(ks, length, True, **k)
 CLIPS["Idle_Knight"] = breathe(dict(p=(0, 0, -7), pr=(10, 2, 0), s=(8, 4, 0), R=(24, 24, -36), RB=(-.2, .8, .45), RE=(-.2, .4, -.8), L=(-22, 28, -26), LB=(.15, .1, 1), LE=(.9, .4, 0), el=(-1, -.4, -.5)))
+# One stance per class. The weapon hangs beside the body and leaves the silhouette clear.
+CLIPS["Idle_Chevalier"] = breathe(dict(p=(1, 0, -1.3), pr=(-6, 1, 0), s=(-6, 0, 0), h=(6, 0, 0), R=(35, 4, -45), RB=(.52, .66, -.55), RE=(-.25, .15, -.95), L=(-25, 24, -25), LB=(-.06, 0, 1), LE=(.36, .93, 0), er=(.9, -.6, -.2), el=(-.6, -.4, -1), fr=(14, -9, 0, 26, 0), fl=(-12, 10, 0, -14, 0)), length=4.2)
+CLIPS["Idle_Clerc"] = breathe(dict(p=(-1, 0, -.8), pr=(3, -1, 0), s=(4, 0, 0), h=(-4, 3, 0), R=(27, 25, -26), RB=(.22, .12, .97), RE=(-.10, .98, -.10), L=(-29, 14, -38), LB=(-.08, .10, 1), LE=(.36, .92, -.12), er=(.9, -.5, -.6), el=(-.8, -.4, -.8), fr=(11, -2, 0, 20, 0), fl=(-10, 4, 0, -14, 0)), length=4.8)
+CLIPS["Idle_ForgeAme"] = breathe(dict(p=(0, 1, -2.2), pr=(7, 1, 0), s=(8, 0, 0), h=(-9, 0, 0), R=(31, 26, -30), RB=(-.35, .12, .93), RE=(-.22, .95, .20), L=(-33, 10, -42), LB=(.35, .60, .70), LE=(.62, .30, -.72), er=(1, -.4, -.5), el=(-1, -.6, -.2), fr=(17, -2, 0, 28, 0), fl=(-16, 5, 0, -22, 0)), length=4.4)
+CLIPS["Idle_Sorcier"] = breathe(dict(p=(1, 0, -.8), pr=(-4, 2, 0), s=(-5, 2, 0), h=(6, 6, 0), R=(36, 28, -40), RB=(-.04, .05, 1), RE=(.10, .99, 0), L=(-26, 24, -30), LB=(.55, .65, .52), LE=(-.55, .10, -.83), er=(.9, -.5, -.6), el=(-.8, -.5, -.7), fr=(10, -3, 0, 20, 0), fl=(-10, 6, 0, -16, 0)), length=5.0)
+CLIPS["Idle_Moissonneur"] = breathe(dict(p=(0, 0, -1.4), pr=(5, 3, 0), s=(10, -4, 0), h=(4, -8, 0), R=(31, 17, -43), RB=(.09, .04, .99), RE=(.80, .60, 0), L=(-27, 24, -34), LB=(.70, .55, .30), LE=(-.30, .70, -.62), er=(1, -.4, -.5), el=(-1, -.5, -.6), fr=(12, -4, 0, 22, 0), fl=(-12, 7, 0, -18, 0)), length=5.2)
+CLIPS["Idle_Chronarque"] = breathe(dict(p=(-1, 0, -.9), pr=(-5, 0, 0), s=(-8, 2, 0), h=(7, 2, 0), R=(33, 22, -36), RB=(.34, .30, .89), RE=(.05, .95, -.30), L=(-27, 34, -16), LB=(.92, -.10, .38), LE=(-.36, .20, .91), er=(.9, -.6, -.5), el=(-.9, -.4, -.8), fr=(9, -4, 0, 24, 0), fl=(-10, 8, 0, -16, 0)), length=4.0)
+CLIPS["Idle_TisseFaille"] = breathe(dict(p=(1, 0, -1.0), pr=(6, 0, 0), s=(8, -2, 0), h=(-6, 5, 0), R=(31, 14, -44), RB=(.30, .52, -.80), RE=(.55, .66, .52), L=(-23, 36, -8), LB=(.62, -.25, .74), LE=(-.40, .55, .73), er=(1, -.5, -.4), el=(-.95, -.3, -.75), fr=(11, -5, 0, 22, 0), fl=(-10, 7, 0, -20, 0)), length=4.8)
+CLIPS["Idle_Voleur"] = breathe(dict(p=(0, 1, -5.0), pr=(13, 3, 0), s=(9, 6, 0), h=(-14, -8, 0), R=(27, 27, -33), RB=(-.34, .74, .58), RE=(-.30, .52, -.80), L=(-27, 24, -30), LB=(.30, .86, -.40), LE=(.10, -.45, -.88), er=(1, -.5, -.3), el=(-1, -.5, -.3), fr=(13, -14, 0, 30, 0), fl=(-15, 13, 0, -18, 0)), length=3.6)
+CLIPS["Idle_Gunslinger"] = breathe(dict(p=(2, 0, -1.6), pr=(12, 1, 0), s=(8, -2, 0), h=(-16, 6, 0), R=(29, 25, -30), RB=(-.04, .34, .94), RE=(-.10, .93, -.34), L=(-25, 17, -39), LB=(.35, .80, .30), LE=(.55, .15, -.80), er=(1, -.6, -.3), el=(-1, -.6, -.1), fr=(12, -9, 0, 26, 0), fl=(-13, 9, 0, -18, 0)), length=4.6, fingers=("trigger", "fist"))
+CLIPS["Idle_Pisteur"] = breathe(dict(p=(1, 0, -1.6), pr=(5, 2, 0), s=(7, 3, 0), h=(-8, -7, 0), R=(35, 20, -33), RB=(-.06, .10, .99), RE=(.45, .88, -.06), L=(-28, 9, -41), LB=(.40, .62, .60), LE=(.60, .30, -.72), er=(1, -.5, -.4), el=(-1, -.6, -.2), fr=(12, -8, 0, 26, 0), fl=(-12, 9, 0, -16, 0)), length=4.4)
+CLIPS["Idle_Guerrier"] = breathe(dict(p=(0, 1, -1.6), pr=(8, 0, 0), s=(6, 0, 0), h=(-10, 2, 0), R=(23, 26, -4), RB=(-.05, -.87, .49), RE=(-.20, .52, .83), L=(-28, 6, -39), LB=(.45, .55, .70), LE=(.72, .30, -.62), er=(.9, -.3, -.9), el=(-1, -.8, .1), fr=(17, -8, 0, 30, 0), fl=(-15, 9, 0, -20, 0)), length=4.6)
 CLIPS["Block"] = breathe(dict(p=(0, -3, -14), pr=(22, 6, 0), s=(16, 8, 0), R=(18, 30, -14), RB=(-.75, .25, .6), RE=(.1, 1, .1), L=(-4, 36, -4), LB=(.05, .05, 1), LE=(1, .25, 0), el=(-1, .1, -.5), fr=(16, -22, 0, 34, 0), fl=(-12, 20, 0, -6, 0)), length=2.4)
 
 # --- Entrances of the bosses. Two hands on a weapon planted in the ground: the blade points down and the left hand rests on the right one.
@@ -366,17 +381,28 @@ A["Chro_A"] = Clip([(0, {}), (.26, dict(p=(-2, -4, -8), pr=(-20, 0, 0), s=(-24, 
 A["Chro_B"] = Clip([(0, {}), (.12, dict(R=(10, 48, -20), RB=(0, .7, -.7), RE=(1, 0, 0), s=(0, 6, 0)))] + [(.12 + .20 * i / 6, dict(R=(6 + 34 * np.sin(a), 42, 6 - 34 * np.cos(a)), RB=(np.sin(a) * .8, .5, -np.cos(a) * .8), RE=(np.cos(a), 0, np.sin(a)), s=(14 * np.sin(a), 2, 0))) for i, a in enumerate(np.linspace(0, 2 * np.pi, 7)) if i] + [(.38, dict(R=(4, 40, 24), RB=(0, .06, -1), RE=(1, 0, 0), L=(-6, 40, 30), LB=(0, 0, -1), LE=(-1, 0, 0))), (.45, dict(p=(0, 4, -30), s=(0, 18, 0), h=(0, 12, 0), R=(3, 38, -10), L=(-4, 38, -2), fr=(17, -26, 0, 30, 24), fl=(-15, 24, 0, -8, 0))), (.72, {}), (1, dict(BASE))])
 CLIPS.update(A)
 
-def bake():
+def sample(c):
+    """One clip as frames for Unreal."""
+    n = max(2, int(round(c.len * 30)) + 1); tr = {}
+    for i in range(n):
+        pose, _ = solve(c, i / (n - 1))
+        for b, (p, q) in pose.items(): tr.setdefault(b, dict(p=[], q=[])); tr[b]["p"].append([round(float(v), 3) for v in p]); tr[b]["q"].append([round(float(v), 5) for v in q.as_quat()])
+    for b in tr.values():  # Keep quaternions on the same side, for clean interpolation.
+        for i in range(1, n):
+            if np.dot(b["q"][i], b["q"][i - 1]) < 0: b["q"][i] = [-v for v in b["q"][i]]
+    return dict(frames=n, fps=30, bones=tr)
+
+def bake_set(name, clips):
+    """Writes the clips of one boss apart, in ArtSource/Anims/<name>.json. Import: ue_import_anims.py <name> /Game/Characters/Mannequins/Meshes/SK_Mannequin"""
+    json.dump({"A_" + n: sample(c) for n, c in clips.items()}, open(f"{ROOT}/ArtSource/Anims/{name}.json", "w")); print("@@", name, len(clips), "clips")
+
+def bake(only=()):
+    """Writes every clip, or only the named ones into the existing files."""
     out = {}
+    if only: [out.update(json.load(open(f"{ROOT}/ArtSource/Anims/{f}.json"))) for f in ("human", "attacks")]
     for name, c in CLIPS.items():
-        n = max(2, int(round(c.len * 30)) + 1); tr = {}
-        for i in range(n):
-            pose, _ = solve(c, i / (n - 1))
-            for b, (p, q) in pose.items(): tr.setdefault(b, dict(p=[], q=[])); tr[b]["p"].append([round(float(v), 3) for v in p]); tr[b]["q"].append([round(float(v), 5) for v in q.as_quat()])
-        for b in tr.values():  # Keep quaternions on the same side, for clean interpolation.
-            for i in range(1, n):
-                if np.dot(b["q"][i], b["q"][i - 1]) < 0: b["q"][i] = [-v for v in b["q"][i]]
-        out["A_" + name] = dict(frames=n, fps=30, bones=tr)
+        if only and name not in only: continue
+        out["A_" + name] = sample(c)
     os.makedirs(f"{ROOT}/ArtSource/Anims", exist_ok=True); [json.dump({n: v for n, v in out.items() if (n[2:] in A) == own}, open(f"{ROOT}/ArtSource/Anims/{f}.json", "w")) for f, own in (("human", False), ("attacks", True))]; print("clips", len(out))
 
 def preview(names, times=(0, .15, .27, .36, .45, .56, .75), path="Saved/anim_preview.png"):
@@ -406,5 +432,5 @@ if __name__ == "__main__":
         h, q = W0["hand_r"]; print("hand_r x,y,z", [np.round(q.apply(v), 2) for v in np.eye(3)])
         ph = PISTOL["hand_r"]["w"]; pq = Rot.from_quat(ph[3:]); print("pistol: fingers dir, thumb dir, y", [np.round(pq.apply(v), 2) for v in ([-1, 0, 0], [0, 0, 1], [0, 1, 0])], [np.round(pq.inv().apply(np.array(PISTOL[b]["w"][:3]) - ph[:3]), 1) for b in ("middle_02_r", "middle_03_r", "thumb_03_r")])
         print("twist", L0["lowerarm_twist_01_r"][0], L0["lowerarm_twist_02_r"][0])
-    bake()
+    bake([a for a in sys.argv[1:] if a in CLIPS])
     if "--preview" in sys.argv: i = sys.argv.index("--preview"); preview(sys.argv[i + 1:] or ["Slash_R", "Slash_L", "Heavy_Down", "Stab"])

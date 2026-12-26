@@ -1,0 +1,72 @@
+{
+ "SM_Chevalier_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Chevalier_Shield": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Guerrier_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Clerc_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Clerc_Shield": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_ForgeAme_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Sorcier_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Moissonneur_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Chronarque_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_TisseFaille_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Voleur_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Voleur_Left": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Pisteur_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Gunslinger_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ }
+}

@@ -152,6 +152,8 @@ void USutureBot::BeginPlay()
 	if (FParse::Value(Cmd, TEXT("SutureGallery="), List, false)) List.ParseIntoArray(GalleryList, TEXT(","));
 	bShowOwnView = FCString::Strstr(Cmd, TEXT("-SutureShowView=1")) != nullptr;
 	if (FParse::Value(Cmd, TEXT("SutureCams="), File) && FApp::CanEverRender()) FFileHelper::LoadFileToStringArray(Cams, *File);
+	if (FParse::Value(Cmd, TEXT("SutureFilm="), File) && FApp::CanEverRender()) FFileHelper::LoadFileToStringArray(FilmLines, *File);
+	FilmLines.RemoveAll([](const FString& L) { return L.TrimStartAndEnd().IsEmpty() || L.StartsWith(TEXT("#")); });
 	Cams.RemoveAll([](const FString& L) { return L.TrimStartAndEnd().IsEmpty(); });
 }
 
@@ -292,6 +294,141 @@ bool USutureBot::Show(float Dt)
 		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/show%s_%s_%d.png"), bShowOwnView ? TEXT("v") : TEXT(""), *Ids[ShowAttack].ToString(), ShowShot), false, false);
 		++ShowShot;
 	}
+	return true;
+}
+
+FVector USutureBot::Ground(const FVector& At) const
+{
+	FHitResult Hit;
+	return GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0, 0, 900), At - FVector(0, 0, 2500), FCollisionObjectQueryParams(ECC_WorldStatic)) ? FVector(Hit.Location) : At;
+}
+
+void USutureBot::Roll(const FString& Name, float Dt)
+{
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Film/%s_%04d.png"), *Name, FilmFrame++), false, false);
+}
+
+bool USutureBot::Film(float Dt)
+{
+	if (FilmLines.IsEmpty()) return false;
+	ASuturePlayerController* PC = CastChecked<ASuturePlayerController>(GetOwner());
+	ASuturePlayer* P = PC->Body();
+	const ASuturePlayerState* PS = PC->GetPlayerState<ASuturePlayerState>();
+	const bool bBossShot = FilmLines[FMath::Max(FilmLine, 0)].StartsWith(TEXT("boss"));
+	if (Age < 9.f || !P || !PS || !PS->bReady) return !bBossShot;
+	TArray<FString> V;
+	FilmLines[FMath::Max(FilmLine, 0)].ParseIntoArrayWS(V);
+	auto N = [&V](int32 i) { return V.IsValidIndex(i) ? FCString::Atof(*V[i]) : 0.f; };
+	auto Vec = [&N](int32 i) { return FVector(N(i), N(i + 1), N(i + 2)); };
+	const float Length = N(2);
+	auto End = [&]
+	{
+		UE_LOG(LogSuture, Display, TEXT("[FILM] %s %d frames"), *V[1], FilmFrame);
+		for (AActor* A : Extras) if (A) A->Destroy();
+		Extras.Empty();
+		FilmTime = 0.f;
+		FilmFrame = 0;
+		if (++FilmLine >= FilmLines.Num()) { FilmLines.Empty(); UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, true); }
+	};
+	if (bBossShot)
+	{
+		FilmLine = FMath::Max(FilmLine, 0);
+		if (!PC->GetScene() && FilmFrame == 0) return false;
+		Roll(V[1], Dt);
+		if ((FilmTime += Dt) > Length) End();
+		return false;
+	}
+	if (!Camera)
+	{
+		Camera = GetWorld()->SpawnActor<ACameraActor>();
+		Camera->GetCameraComponent()->bConstrainAspectRatio = false;
+	}
+	if (FilmLine < 0) FilmLine = 0;
+	if (PC->GetViewTarget() != Camera) PC->SetViewTarget(Camera);
+	const bool bStart = FilmTime == 0.f;
+	FilmTime += Dt;
+	Camera->GetCameraComponent()->SetFieldOfView(N(3));
+	P->Health = P->MaxHealth;
+	P->Stamina = P->MaxStamina;
+	P->Focus = P->MaxFocus;
+
+	if (V[0] == TEXT("travel"))
+	{
+		constexpr float Settle = 3.f;
+		const float K = FMath::Clamp((FilmTime - Settle) / Length, 0.f, 1.f);
+		const FVector At = FMath::Lerp(Vec(4), Vec(9), K);
+		Camera->SetActorLocationAndRotation(At, FMath::Lerp(FRotator(N(7), N(8), 0), FRotator(N(12), N(13), 0), K));
+		if (bStart) { P->SetActorHiddenInGame(true); P->TeleportTo(Ground(Vec(4)) + FVector(0, 0, 110), FRotator::ZeroRotator, false, true); }
+		if (FilmTime < Settle) return true;
+		Roll(V[1], Dt);
+		if (FilmTime >= Settle + Length) End();
+		return true;
+	}
+	if (V[0] == TEXT("line"))
+	{
+		constexpr float Settle = 4.f;
+		if (bStart)
+		{
+			FilmAt = Ground(FVector(N(4), N(5), P->GetActorLocation().Z + 3000.f));
+			for (float Z = 9000.f; Z > -3000.f; Z -= 1500.f) { FHitResult Hit; if (GetWorld()->LineTraceSingleByObjectType(Hit, FVector(N(4), N(5), Z), FVector(N(4), N(5), Z - 1500.f), FCollisionObjectQueryParams(ECC_WorldStatic))) { FilmAt = Hit.Location; break; } }
+			FilmTurn = FRotator(0, N(6), 0);
+			P->SetActorHiddenInGame(true);
+			P->TeleportTo(FilmAt + FilmTurn.RotateVector(FVector(-2500, 0, 200)), FilmTurn, false, true);
+			for (TActorIterator<ASutureEnemy> It(GetWorld()); It; ++It) if (FVector::Dist2D(It->GetActorLocation(), FilmAt) < 6000.f) It->Destroy();
+			TArray<FString> Who;
+			V[8].ParseIntoArray(Who, TEXT(","));
+			for (int32 i = 0; i < Who.Num(); ++i)
+			{
+				const float Row = i - (Who.Num() - 1) * 0.5f;
+				const FVector At = Ground(FilmAt + FilmTurn.RotateVector(FVector(-FMath::Abs(Row) * 0.35f * N(7), Row * N(7), 0)));
+				FActorSpawnParameters How;
+				How.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				if (ASuturePlayer* H = GetWorld()->SpawnActor<ASuturePlayer>(ASuturePlayer::StaticClass(), FTransform(FilmTurn + FRotator(0, -Row * 4.f, 0), At + FVector(0, 0, 96)), How)) { H->ShowAs(FName(*Who[i])); Extras.Add(H); }
+			}
+		}
+		const float K = FMath::Max(0.f, FilmTime - Settle);
+		const FVector Eye = FilmAt + FilmTurn.RotateVector(Vec(9) + Vec(15) * K);
+		Camera->SetActorLocationAndRotation(Eye, (FilmAt + FilmTurn.RotateVector(Vec(12)) - Eye).Rotation());
+		if (FilmTime < Settle) return true;
+		Roll(V[1], Dt);
+		if (FilmTime >= Settle + Length) End();
+		return true;
+	}
+	// hit
+	const FName Attack(*V[7]);
+	const FSutureAttackRow* A = USutureData::Get(this)->Attack(Attack);
+	if (!A) { UE_LOG(LogSuture, Error, TEXT("[FILM] unknown attack %s"), *V[7]); End(); return true; }
+	constexpr float Settle = 2.6f;
+	const float Start = Settle + FMath::Max(0.f, N(8) - A->Windup);
+	if (bStart)
+	{
+		for (TActorIterator<ASutureArena> It(GetWorld()); It; ++It) if (It->Seal == int32(N(4))) FilmAt = It->GetActorLocation();
+		FilmAt = Ground(FilmAt);
+		FilmTurn = FRotator(0, N(5), 0);
+		for (TActorIterator<ASutureArena> It(GetWorld()); It; ++It) if (FVector::Dist2D(It->GetActorLocation(), FilmAt) < 5000.f) It->Destroy();
+		for (TActorIterator<ASutureEnemy> It(GetWorld()); It; ++It) if (FVector::Dist2D(It->GetActorLocation(), FilmAt) < 6000.f) It->Destroy();
+		P->SetActorHiddenInGame(false);
+		ASuturePlayerState* Own = PC->GetPlayerState<ASuturePlayerState>();
+		if (Own->Profile.Class != FName(*V[6])) { Own->Profile.Class = FName(*V[6]); P->ApplyProfile(true); }
+		P->CooldownEnds.Empty();
+		P->TeleportTo(FilmAt + FVector(0, 0, 98), FilmTurn, false, true);
+		PC->SetControlRotation(FilmTurn + FRotator(-12, 0, 0));
+		const bool bFar = A->Type == ESutureAttackType::Projectile || A->Type == ESutureAttackType::Pull || (A->Type == ESutureAttackType::Area && A->Range > 0.f) || A->Lunge > 400.f;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const FVector At = Ground(FilmAt + FilmTurn.RotateVector(FVector((bFar ? 620.f : 260.f) + (i == 1 ? 0.f : 60.f), (i - 1) * 190.f, 0)));
+			if (ASutureEnemy* E = ASutureEnemy::Spawn(GetWorld(), FName(*V[9]), FTransform(FilmTurn + FRotator(0, 180, 0), At + FVector(0, 0, 98)), nullptr)) { E->bPassive = true; Extras.Add(E); }
+		}
+		if (Extras.Num() > 1) P->SetLockTarget(Cast<ASutureCharacter>(Extras[1]));
+	}
+	if (FilmTime >= Start && FilmTime - Dt < Start && !P->StartAttack(Attack)) UE_LOG(LogSuture, Error, TEXT("[FILM] %s refused"), *V[7]);
+	const float Open = Start + A->Windup - N(8);
+	const float K = FMath::Max(0.f, FilmTime - Open);
+	const FVector Eye = FilmAt + FilmTurn.RotateVector(Vec(10) + Vec(16) * K);
+	Camera->SetActorLocationAndRotation(Eye, (FilmAt + FilmTurn.RotateVector(Vec(13)) - Eye).Rotation());
+	if (FilmTime < Open) return true;
+	Roll(V[1], Dt);
+	if (FilmTime >= Open + Length) End();
 	return true;
 }
 
@@ -491,6 +628,7 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 		if (!bRecording) { bRecording = true; UAudioMixerBlueprintLibrary::StartRecordingOutput(this, Record); }
 		else if ((Record -= Dt) <= 0.f) UAudioMixerBlueprintLibrary::StopRecordingOutput(this, EAudioRecordingExportType::WavFile, USutureGameInstance::Get(this)->SaveSlot, FString());
 	}
+	if (Film(Dt)) return;
 	if (TakePictures(Dt) || Show(Dt) || Gallery(Dt)) return;
 	// Watch the entrance of a boss like everybody else.
 	const bool bWatching = CastChecked<ASuturePlayerController>(GetOwner())->GetScene() != nullptr;
@@ -515,7 +653,7 @@ void USutureBot::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFun
 			if (BossTest > 0)
 			{
 				// Earlier seals count as broken, so that the last arena can open.
-				for (int32 i = 1; i < 4; ++i) if (BossTest == 4) GS->Seals |= 1 << i;
+				if (BossTest == 4) for (TActorIterator<ASutureArena> It(GetWorld()); It; ++It) if (!It->bNeedsSeals) GS->Seals |= 1 << It->Seal;
 			}
 		}
 	}

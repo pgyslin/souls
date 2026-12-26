@@ -166,10 +166,10 @@ private:
 		Pen.Box(0, Size.Y - H, Size.X, H, FLinearColor::Black);
 		if (const float A = Scene.Name(); Row && A > 0.f)
 		{
-			const TCHAR* Rank[] = { TEXT(""), TEXT("GARDIEN DU PREMIER SCEAU"), TEXT("GARDIENNE DU DEUXIÈME SCEAU"), TEXT("GARDIEN DU TROISIÈME SCEAU"), TEXT("CELUI QUI A TOUT MANGÉ") };
+			const TCHAR* Rank[] = { TEXT(""), TEXT("GARDIEN DU PREMIER SCEAU"), TEXT("GARDIENNE DU DEUXIÈME SCEAU"), TEXT("GARDIEN DU TROISIÈME SCEAU"), TEXT("CELUI QUI A TOUT MANGÉ"), TEXT("GARDIEN DU SCEAU DE BRONZE"), TEXT("GARDIENS DU SCEAU DE PIERRE"), TEXT("GARDIEN DU SCEAU DE CHAIR"), TEXT("GARDIEN DU SCEAU DE SEL"), TEXT("GARDIEN DU SCEAU DES EAUX"), TEXT("GARDIEN DU SCEAU DES HEURES") };
 			FString Main, Rest;
 			if (!Row->DisplayName.Split(TEXT(", "), &Main, &Rest)) Main = Row->DisplayName;
-			const int32 S = FMath::Clamp(Row->Seal, 0, 4);
+			const int32 S = FMath::Clamp(Row->Seal, 0, 10);
 			const FLinearColor C = Row->Color.GetClamped(0.f, 1.f);
 			const float X = Size.X * 0.075f - 40.f * (1.f - A), Y = Size.Y * 0.60f;
 			Pen.Ink(TEXT("M_UI_Brush"), X - 210.f, Y - 74.f, Size.X * 0.80f, 268.f, FLinearColor(0, 0, 0, A));
@@ -443,7 +443,7 @@ private:
 			Pen.Ink(TEXT("M_UI_Brush"), Size.X * 0.5f - 330.f, Y - 26.f, 660.f, 118.f, FLinearColor::Black);
 			Pen.Icon(IconOf("Lock"), Size.X * 0.5f - 13.f, Y - 14.f, 26.f, Ember);
 			Pen.Text(TEXT("LE VOILE EST FERMÉ"), Size.X * 0.5f, Y + 13.f, Title(22), Ember, 0.5f);
-			Pen.Text(It->bNeedsSeals && !GS.AllSeals() ? FString(TEXT("Trois sceaux le retiennent. Brisez-les d'abord.")) : Veil ? TEXT("Il s'ouvrira après la quête : ") + Veil->DisplayName : FString(), Size.X * 0.5f, Y + 45.f, Body(14, EFace::Medium), Bone, 0.5f);
+			Pen.Text(It->bNeedsSeals && !GS.AllSeals() ? FString(TEXT("Les autres sceaux le retiennent. Brisez-les d'abord.")) : Veil ? TEXT("Il s'ouvrira après la quête : ") + Veil->DisplayName : FString(), Size.X * 0.5f, Y + 45.f, Body(14, EFace::Medium), Bone, 0.5f);
 		}
 	}
 
@@ -511,8 +511,16 @@ private:
 		Boss->Set("Color", FMath::Lerp(FLinearColor(0.50f, 0.022f, 0.014f), C * 0.5f, 0.18f)); Boss->Set("Fill", Ratio * FMath::SmoothStep(0.15f, 1.f, BossIn)); Boss->Set("Trail", BossTrail); Boss->Set("Mark1", Row->Phase2At); Boss->Set("Mark2", Row->Phase3At);
 		Pen.Brush(Boss->Brush(Pen.Unit()), X, Y, W, 22.f, Gold);
 		Pen.Text(Row->DisplayName, Size.X * 0.5f, Y - 28.f, Title(18), FLinearColor(0.94f, 0.87f, 0.73f), 0.5f);
-		Seal->Set("Frame", float(IconOf(FName(*FString::Printf(TEXT("Seal%d"), FMath::Clamp(Row->Seal, 1, 4)))))); Seal->Set("Color", C); Seal->Set("Usable", 1.f);
+		Seal->Set("Frame", float(IconOf(FName(*FString::Printf(TEXT("Seal%d"), FMath::Clamp(Row->Seal, 1, 10)))))); Seal->Set("Color", C); Seal->Set("Usable", 1.f);
 		Pen.Brush(Seal->Brush(Pen.Unit()), X - 40.f, Y - 15.f, 52.f, 52.f, Gold);
+		if (const ASutureEnemy* S = GS.SecondBoss; S && S->GetRow() && S->Health > 0.f)
+		{
+			// The companion: a thinner bar above, with its own name.
+			const float Up = Y - 66.f, Share = S->Health / FMath::Max(1.f, S->MaxHealth);
+			Pen.Text(S->GetRow()->DisplayName, Size.X * 0.5f, Up - 22.f, Title(15), FLinearColor(0.94f, 0.87f, 0.73f), 0.5f);
+			Pen.Box(X + 40.f, Up, W - 80.f, 10.f, FLinearColor(0.f, 0.f, 0.f, 0.75f));
+			Pen.Box(X + 41.f, Up + 1.f, (W - 82.f) * Share, 8.f, FMath::Lerp(FLinearColor(0.50f, 0.022f, 0.014f), S->GetRow()->Color.GetClamped(0.f, 1.f) * 0.5f, 0.35f));
+		}
 		Pen.Alpha = Old;
 	}
 

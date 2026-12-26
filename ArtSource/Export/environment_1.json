@@ -198,5 +198,25 @@
   "folder": "/Game/Meshes/World",
   "nanite": true,
   "collision": "none"
+ },
+ "SM_Keep": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_Observatory": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_WorldShard": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Inn": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
  }
 }

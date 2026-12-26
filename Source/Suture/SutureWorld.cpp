@@ -93,6 +93,19 @@ void ASutureArena::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ASutureArena, bActive);
 }
 
+void ASutureArena::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	// Tests bring any boss into the first arena: -SutureTestBoss=Id, on every machine, with -SutureTestRadius= if needed.
+	FString Id;
+	if (Seal != 1 || !GetWorld()->IsGameWorld() || !FParse::Value(FCommandLine::Get(), TEXT("SutureTestBoss="), Id)) return;
+	const FSutureEnemyRow* Row = USutureData::Get(this)->Enemy(FName(Id));
+	if (!Row) { UE_LOG(LogSuture, Error, TEXT("Test boss %s is missing"), *Id); return; }
+	BossId = FName(Id);
+	Seal = Row->Seal;
+	FParse::Value(FCommandLine::Get(), TEXT("SutureTestRadius="), Radius);
+}
+
 void ASutureArena::ResetFight()
 {
 	bActive = false;

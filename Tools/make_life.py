@@ -121,7 +121,7 @@ for x, y in ((-340, 250), (-150, 330), (-230, 160), (330, 300), (-340, -90), (-2
     p = spot(x, y, 6, 80, 22)
     for a in (0, 130, 250): foe("Cerf", *at(p, a, 4.5), a * 1.7)
 for x, y in ((14, 300), (-150, 112), (110, 150), (-25, -60), (100, -145)):
-    p = spot(x, y, 2, 40, 5, 12); to = face(*p, *min(road.tolist(), key=lambda q: math.hypot(q[0] - p[0], q[1] - p[1]))); put("Shrine", *p, to); flame(*local(*p, to, 0, .5), 1.1, "gold", 14, 7)
+    p = spot(x, y, 2, 40, 6.5, 14); to = face(*p, *min(road.tolist(), key=lambda q: math.hypot(q[0] - p[0], q[1] - p[1]))); put("Shrine", *p, to); flame(*local(*p, to, 0, .5), 1.1, "gold", 14, 7)
 p = spot(-12, 140, 1.5, 30, 4, 10); put("Signpost", *p, 90)
 for x, y in ((-215, 72), (200, 180), (-104, -230)): crows(x, y, 9, 14, 38)
 # --- Lost objects.

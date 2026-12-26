@@ -1,5 +1,6 @@
 #include "SutureCinematic.h"
 #include "SutureEnemy.h"
+#include "SutureBoss.h"
 #include "SutureFx.h"
 #include "SutureGame.h"
 #include "SuturePlayer.h"
@@ -137,9 +138,6 @@ void ASutureCinematic::Tick(float Dt)
 
 namespace
 {
-	/** Camera move in heights of the boss: X in front of it, Y to its right, Z above its feet. Look goes from the ground (0) to the head (1). */
-	struct FBossCut { float Until; FVector A, B; float FovA, FovB, LookA, LookB; };
-	struct FBossShow { FName Id; FName Voice; float BlowAt; FName Blow; float Jolt, JoltTime; FBossCut Cuts[3]; };
 	const FBossShow Shows[] =
 	{
 		{ "Vharn", "Intro_4b", 0.64f, "Impact", 1.0f, 0.6f, {
@@ -159,9 +157,10 @@ namespace
 			{ 0.58f, FVector(1.55f, 1.05f, 0.95f), FVector(1.25f, 0.90f, 0.55f), 58, 56, 0.85f, 0.95f },
 			{ 1.00f, FVector(1.40f, 0.00f, 0.05f), FVector(2.05f, -0.18f, 0.12f), 68, 62, 0.95f, 0.88f } } },
 	};
-	const FBossShow& ShowOf(FName Id)
+	const FBossShow& ShowOf(const ASutureEnemy* Boss)
 	{
-		for (const FBossShow& S : Shows) if (S.Id == Id) return S;
+		if (Boss->GetLogic()) if (const FBossShow* Own = Boss->GetLogic()->GetShow()) return *Own;
+		for (const FBossShow& S : Shows) if (S.Id == Boss->EnemyId) return S;
 		return Shows[0];
 	}
 }
@@ -216,7 +215,7 @@ float ASutureBossScene::Bars() const
 
 float ASutureBossScene::Name() const
 {
-	const float From = Boss.IsValid() ? ShowOf(Boss->EnemyId).Cuts[1].Until : 0.6f;
+	const float From = Boss.IsValid() ? ShowOf(Boss.Get()).Cuts[1].Until : 0.6f;
 	return FMath::SmoothStep(From, From + 0.09f, Progress) * (1.f - FMath::SmoothStep(0.94f, 1.f, Progress));
 }
 
@@ -254,7 +253,7 @@ void ASutureBossScene::Tick(float Dt)
 	bStarted |= bTaunt;
 	// The entrance may arrive a little later than the order to watch it, and it may never come.
 	if (!Viewer.IsValid() || !Boss.IsValid() || !Boss->IsAlive() || (bStarted && !bTaunt) || (!bStarted && Age > 2.f)) { Finish(); return; }
-	const FBossShow& Show = ShowOf(Boss->EnemyId);
+	const FBossShow& Show = ShowOf(Boss.Get());
 	Progress = bTaunt ? FMath::Clamp(Boss->GetActionElapsed() / FMath::Max(0.1f, Boss->GetEntranceLength()), 0.f, 1.f) : 0.f;
 
 	int32 Now = 0;
@@ -323,6 +322,9 @@ ASutureProp::ASutureProp()
 	Weapon = CreateDefaultSubobject<UStaticMeshComponent>("Weapon");
 	Weapon->SetupAttachment(Mesh, "hand_r");
 	Weapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Offhand = CreateDefaultSubobject<UStaticMeshComponent>("Offhand");
+	Offhand->SetupAttachment(Mesh, "hand_l");
+	Offhand->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
 void ASutureProp::BeginPlay()

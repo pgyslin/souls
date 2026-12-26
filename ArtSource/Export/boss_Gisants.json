@@ -1,0 +1,22 @@
+{
+ "SM_GisantRoi_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_GisantReine_Weapon": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_GisantTombeau": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "complex"
+ },
+ "SM_GisantStele": {
+  "folder": "/Game/Meshes/World",
+  "nanite": true,
+  "collision": "none"
+ }
+}

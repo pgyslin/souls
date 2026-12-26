@@ -1,7 +1,8 @@
-"""Creates /Game/Anims/<name> from ArtSource/Anims/<set>.json. Usage: ue_import_anims.py set skeleton_path"""
+"""Creates /Game/Anims/<name> from ArtSource/Anims/<set>.json. Usage: ue_import_anims.py set skeleton_path [only=part_of_the_name]"""
 import unreal, json, sys
 R = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()); L = unreal.EditorAssetLibrary
 T = unreal.AssetToolsHelpers.get_asset_tools()
+ONLY = next((a[5:] for a in sys.argv if a.startswith("only=")), ""); sys.argv = [a for a in sys.argv if not a.startswith("only=")]
 which, skel = (sys.argv[1:3] + ["human", "/Game/Characters/Mannequins/Meshes/SK_Mannequin"][len(sys.argv) - 1:])[:2]
 S = unreal.load_asset(skel)
 if isinstance(S, unreal.SkeletalMesh): S = S.skeleton
@@ -12,6 +13,7 @@ def check(rest):
         t = P.get_bone_pose(ref, b, unreal.AnimPoseSpaces.LOCAL); d = (t.translation - unreal.Vector(*k["p"][0])).length(); r = t.rotation; a = 1 - abs(sum(x * y for x, y in zip((r.x, r.y, r.z, r.w), k["q"][0]))); worst = max(worst, (d, b)); turn = max(turn, (a, b))
     unreal.log(f"@@ rest pose: worst offset {worst}, worst turn {turn}")
 for name, a in json.load(open(f"{R}ArtSource/Anims/{which}.json")).items():
+    if ONLY not in name: continue
     path = f"/Game/Anims/{name}"
     seq = L.load_asset(path) if L.does_asset_exist(path) else None
     if not seq:

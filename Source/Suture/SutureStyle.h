@@ -36,6 +36,8 @@ namespace SutureUI
 	/** Cell of T_UI_Icons by name, or -1. */
 	int32 IconOf(FName Name);
 	const FSlateBrush* Icon(int32 Cell);
+	/** What a sample of the appearance page is made of. The pictures are those of the characters themselves. */
+	enum class EStuff : uint8 { Metal, Cloth, Leather, Glow, Emblem, Wear, None };
 	/** Shader of /Game/UI with its own settings. */
 	class FInk
 	{
@@ -69,6 +71,8 @@ namespace SutureUI
 		void Brush(const FSlateBrush* B, float X, float Y, float W, float H, const FLinearColor& C = FLinearColor::White, float Angle = 0.f);
 		void Box(float X, float Y, float W, float H, const FLinearColor& C) { Brush(White(), X, Y, W, H, C); }
 		void Ink(const TCHAR* Material, float X, float Y, float W, float H, const FLinearColor& C) { Brush(SutureUI::Ink(Material, Unit()), X, Y, W, H, C); }
+		/** Sample of a dyed material with its border. Cell: place in the sheet of emblems, or degree of wear from new to ruined. */
+		void Sample(EStuff Stuff, int32 Cell, float X, float Y, float Size, const FLinearColor& Dye);
 		void Icon(int32 Cell, float X, float Y, float Size, const FLinearColor& C, bool bShadow = true);
 		/** Returns the width. */
 		float Text(const FString& S, float X, float Y, const FSlateFontInfo& F, const FLinearColor& C, float Align = 0.f);

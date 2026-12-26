@@ -114,6 +114,7 @@ protected:
 	virtual float GetParryWindow() const { return 0.f; }
 	virtual bool KeepsFacing() const { return false; }
 	virtual void OnAttackStrike(const FSutureAttackRow& Row) {}
+	virtual void OnDealt(ASutureCharacter* Who, const FSutureAttackRow& Row, float Damage) {}
 	virtual float GetTauntPace() const { return 1.4f; }
 
 	UFUNCTION() void OnRep_Action();
