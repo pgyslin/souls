@@ -25,7 +25,7 @@ def make(name, src, keep, pits, grain, crust):
     c, r, n = rock(src); h = noise(500, 7, 1) * .10 + noise(60, 5, 2) * .05 * grain + noise(9, 2, 3) * .035 * grain; p = smooth(1.55, 2.3, noise(26, 3, 4)) * pits; h = h - p * .5; tone = np.clip(c, .3, 1.8) ** .55 * (1 + .09 * noise(420, 5, 5)) * (1 - .42 * p); col = np.stack([tone * a for a in (1.02, 1., .955)], -1)
     warm = smooth(.4, 1.8, noise(300, 4, 6))[..., None]; col = col * (1 - warm * .20 * np.array([.3, .8, 1.7])); cover = np.zeros((S, S), np.float32)
     if crust:
-        for k, tint, seed in ((150, (.95, .93, .82), 11), (70, (.78, .50, .13), 12), (90, (.36, .39, .27), 13), (60, (.12, .12, .115), 14)):  # Pale grey, ochre, green grey, black.
+        for k, tint, seed in ((120, (.95, .93, .82), 11), (26, (.74, .52, .20), 12), (34, (.42, .45, .34), 13), (16, (.22, .22, .21), 14)):  # Pale grey, ochre, green grey, black.
             w, rim = spots(k, 14, 62, seed); w *= smooth(-.9, .4, noise(12, 3, seed)) * .55 + .33; col = col * (1 - w[..., None]) + np.array(tint) * (tone * (.85 + .35 * rim))[..., None] * w[..., None]; h += w * .10 + rim * .05; cover = np.maximum(cover, w)
     N = n[..., :2] * keep + slope(h, 3.5); N = np.dstack([N, np.sqrt(np.clip(1 - (N ** 2).sum(-1), .05, 1))]); N /= np.linalg.norm(N, axis=-1, keepdims=True); col *= .5 / col.mean(); lo, hi = np.percentile(h, (1, 99))
     save(srgb(np.clip(col, 0, 1)), f"T_H_{name}_D"); save(N * .5 + .5, f"T_H_{name}_N"); save(np.stack([np.clip((h - lo) / (hi - lo), 0, 1), np.clip(.80 + (r - r.mean()) * .4 + cover * .10, 0, 1), cavity(h)], -1), f"T_H_{name}_M")

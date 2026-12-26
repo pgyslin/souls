@@ -191,7 +191,6 @@ def foe(name, mesh, weapon, hp, pw, poise, walk, run, attacks, shards, **k):
     return {**dict(DisplayName=name, Title="", Mesh=SK.format(mesh), Weapon=W.format(weapon) if weapon else "", Offhand="", Loco="Human", Scale=1, CapsuleRadius=40, CapsuleHalfHeight=92, Health=hp, Power=pw, Poise=poise,
         WalkSpeed=walk, RunSpeed=run, TurnRate=260, Aggro=1500, Leash=4500, AttackDelay=1.3, Shards=shards, Attacks=arr(attacks), Phase2="", Phase3="", Phase2At=0, Phase3At=0, bBoss="False", Seal=0, Color=EMBER, Intro="", bFlees="False", Logic=""), **k}
 write("DT_Enemies", {
-    **{n: f() for n, f in FOES.items()},
     "Husk": foe("Recousu", "Husk", "RustSword", 95, 24, 22, 130, 380, ["Husk_1", "Husk_2"], 32, AttackDelay=1.6),
     "Soldat": foe("Soldat de l'Ancre", "Soldat", "Longsword", 165, 30, 45, 160, 440, ["Sold_1", "Sold_2", "Sold_3"], 60, Offhand=W.format("RoundShield")),
     "Arbaletrier": foe("Tireur à rouages", "Arbaletrier", "Revolver", 105, 27, 26, 150, 400, ["Arba_1", "Arba_2"], 50, Aggro=2100, AttackDelay=1.9, Loco="Pistol"),
@@ -215,6 +214,8 @@ write("DT_Enemies", {
     "Cerf": foe("Cerf d'écorce", "Cerf", "", 60, 0, 10, 100, 640, [], 12, Loco="Stag", CapsuleRadius=50, CapsuleHalfHeight=92, Aggro=1500, Leash=9000, TurnRate=320, bFlees="True"),
     # Leader of the deserters
     "Aldric": foe("Aldric le Parjure", "Aldric", "Greatsword", 780, 38, 130, 170, 440, ["Aldr_1", "Aldr_2", "Aldr_3"], 600, Scale=1.25, CapsuleRadius=52, CapsuleHalfHeight=115, TurnRate=210, AttackDelay=1.2, Color=BLOOD),
+    # Last, so that a file of Tools/bosses can replace a row written above.
+    **{n: f() for n, f in FOES.items()},
 })
 def npc(name, mesh, anim, lines, weapon=""): return dict(DisplayName=name, Mesh=SK.format(mesh), Weapon=W.format(weapon) if weapon else "", Anim=A.format(anim), Lines=arr(lines))
 write("DT_Npcs", {

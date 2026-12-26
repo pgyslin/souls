@@ -13,7 +13,11 @@ attack("Kark_7", "A_Karkinos_Emerge", Windup=.65, Active=.1, Recovery=.95, Damag
 attack("Kark_8", "A_Karkinos_Rush", Windup=1.0, Active=.55, Recovery=.9, Damage=1.2, PoiseDamage=60, Range=90, Angle=170, Lunge=1350, MinRange=350, MaxRange=1300, Cooldown=8, Knockback=600, **{**KB_, "bParryable": "False"})
 attack("Kark_9", "A_Karkinos_Stab", Windup=.8, Active=.14, Recovery=.75, Damage=1.1, PoiseDamage=40, Range=260, Angle=80, Lunge=220, MaxRange=430, **KB_)
 attack("Kark_10", "A_Karkinos_Crush", Windup=1.15, Recovery=1.05, Damage=1.35, PoiseDamage=75, Range=430, Radius=430, MaxRange=330, Cooldown=8, **KOWN)
-attack("Kark_11", "A_Karkinos_Spray", Windup=1.0, Recovery=1.0, Damage=1., PoiseDamage=45, Range=0, Radius=200, MinRange=150, MaxRange=3000, Cooldown=11, **KOWN)
+attack("Kark_11", "A_Karkinos_Geyser", Windup=1.0, Recovery=1.0, Damage=1., PoiseDamage=45, Range=0, Radius=200, MinRange=150, MaxRange=3000, Cooldown=11, **KOWN)
+# Started by the rules alone: the second blow of a chain, the back legs, the shell that bursts.
+for _i, _c in ((12, "HammerL"), (13, "HammerR")): attack(f"Kark_{_i}", f"A_Karkinos_{_c}", Windup=.78, Recovery=1.05, Damage=1.25, PoiseDamage=60, Range=470, Radius=215, **KOWN)
+attack("Kark_14", "A_Karkinos_Kick", Windup=.85, Recovery=.85, Damage=1.15, PoiseDamage=55, Range=300, Radius=250, Knockback=500, **KOWN)
+attack("Kark_15", "A_Karkinos_Rage", Windup=1.45, Active=.1, Recovery=1.65, Damage=0, Range=0, **KOWN)
 def _karkinos_loco():
     k = lambda n: A.format(f"A_Karkinos_{n}")
     return {**beast("Karkinos", 230, "body"), "WalkB": k("WalkB"), "WalkL": k("WalkL"), "WalkR": k("WalkR"), "GuardBreak": k("Break"), "Rest": k("Buried")}

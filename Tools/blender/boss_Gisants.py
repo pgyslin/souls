@@ -59,6 +59,13 @@ def weather(k, amp=.0016, chip=.0050, skip=()):
         V, N = p["V"], normals(p); lim = .35 if p["tag"] in ("glove", "face") else 1.; d = amp * lim * (fbm(V, .045, 3) + .7 * fbm(V, .012, 8)); f = noise3(V, .042, 21) + .45 * noise3(V, .013, 22); c = smooth(.62, .74, f) * lim; c = c * (p["tag"] != "glove")
         ns = N if p["by"] in ("undersuit",) else k.spread(p, N, 3); p["V"] = V + unit(ns) * (d - chip * c * (.75 + .5 * noise3(V, .008, 23)))[:, None]; p["a"][0] = np.clip(p["a"][0] + .5 * np.exp(-((f - .66) / .05) ** 2) * lim, 0, 1)
         if isinstance(p["M"], np.ndarray) and lim == 1.: st = np.concatenate([[0], np.cumsum(p["T"])[:-1]]).astype(int); q = np.add.reduceat(c[p["L"]], st) / p["T"]; q = q * (np.maximum(np.linalg.norm(V[p["L"][st + 1]] - V[p["L"][st]], axis=1), np.linalg.norm(V[p["L"][st + 2]] - V[p["L"][st + 1]], axis=1)) < .011); p["M"] = np.where((q > .55) & ~np.isin(p["M"], hard), bare, p["M"])
+def triangles(k):
+    """Everything in triangles before the last cleaning: Unreal refuses a mesh whose polygon leaves one edge without a triangle."""
+    for p in k.P:
+        T = np.asarray(p["T"]); st = np.concatenate([[0], np.cumsum(T)[:-1]]).astype(int); f = np.repeat(np.arange(len(T)), T - 2); i = np.arange(len(f)) - np.repeat(np.concatenate([[0], np.cumsum(T - 2)[:-1]]).astype(int), T - 2); ix = np.stack([st[f], st[f] + i + 1, st[f] + i + 2], 1); V, L = p["V"], np.asarray(p["L"])
+        tri = V[L[ix]]; e = np.stack([np.linalg.norm(tri[:, a] - tri[:, (a + 1) % 3], axis=1) for a in range(3)], 1); ar = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1); ok = (ar > 3e-9) & (e.min(1) > 2e-5) & (ar / np.maximum(e.max(1) ** 2, 1e-12) > 1e-3); f, ix = f[ok], ix[ok].ravel()
+        for q in ("L", "U", "U1", "U2"): p[q] = np.asarray(p[q])[ix]
+        p["T"] = np.full(len(f), 3); p["M"] = np.asarray(p["M"])[f] if np.ndim(p["M"]) else np.full(len(f), p["M"])
 def staples(k, C, D, N, w, ln=.017, r=.0021):
     """Gold staples at points C, along D, standing on N."""
     for c, d, n in zip(C, D, N):
@@ -222,7 +229,7 @@ if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1:]; draft = "--draft" in a
     for n in [x for x in a if not x.startswith("--")]:
         if n in ("roi", "reine"):
-            k = (Roi if n == "roi" else Reine)(); col = tints(k.name); k.carve(); k.cull(); weather(k); ob = k.finish(ao=not draft)
+            k = (Roi if n == "roi" else Reine)(); col = tints(k.name); k.carve(); k.cull(); weather(k); triangles(k); ob = k.finish(ao=not draft)
             if "--no-look" not in a:
                 for f, v in [(f, v) for f, v in (("head", HEAD), ("hand", HAND), ("belt", BELT), ("feet", FEET), ("close", CLOSE)) if "--" + f in a] or [("", FULL)]: look([ob], f"{WORK}{n}{'_' + f if f else ''}.jpg", v, colors=col); print("@@ look", f)
             if "--export" in a: k.export()

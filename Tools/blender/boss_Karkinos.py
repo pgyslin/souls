@@ -24,7 +24,7 @@ KB = 1.65; H = 1.45; CS = A3(.055, .30, .05); BO = A3(0, .15, H)
 def bmap(p): return (np.asarray(p, float) - CS) * KB + BO
 SIDE = {"l": 1, "r": -1}
 B = {"root": (None, (0, 0, 0), (0, 0, .5)), "body": ("root", tuple(BO), (0, .15, H + .5)), "head": ("body", (0, -1.0, H + .30), (0, -1.45, H + .35)), "lid": ("body", (0, .95, H + .35), (0, 1.3, H + .5)), "jaw": ("head", (0, -.95, H + .02), (0, -1.15, H - .15))}
-ARM0 = A3(2.45, -1.15, 1.50, 2.38, -1.88, 1.42, .88, -3.02, 1.10); LEN = {}; FEET = []; HIP = {}
+ARM0 = A3(2.45, -1.15, 1.50, 2.40, -1.88, 1.42, 1.62, -2.86, 1.36); LEN = {}; FEET = []; HIP = {}
 for n, s in SIDE.items():
     S0 = bmap(SJ[f"upper_{n}"][0]); S0[0] = s * 1.24; E, W, T = [ARM0[k:k + 3] * (s, 1, 1) for k in (0, 3, 6)]
     B[f"upper_{n}"] = ("body", tuple(S0), tuple(E)); B[f"fore_{n}"] = (f"upper_{n}", tuple(E), tuple(W)); B[f"hand_{n}"] = (f"fore_{n}", tuple(W), tuple(T)); LEN[n] = (np.linalg.norm(E - S0), np.linalg.norm(W - E), np.linalg.norm(T - W))
@@ -109,10 +109,10 @@ def model():
     rng = np.random.default_rng(11); Q = pieces(); print("@@ parts", {n: len(f) for n, (v, f) in Q.items()}, flush=True)
     bones = dict(B); T = {}
     for n, s in SIDE.items():  # The fingers follow the transform of their claw, so that they keep fitting.
-        for a, k in (("upper", 1.62), ("fore", 1.62), ("hand", 1.95)): T[f"{a}_{n}"] = carry(*SJ[f"{a}_{n}"][:2], *B[f"{a}_{n}"][1:], k)
-        T[f"finger_{n}"] = T[f"fix_{n}"] = T[f"hand_{n}"]; f0, f1 = [T[f"hand_{n}"](A3(*p)[None])[0] for p in SJ[f"finger_{n}"][:2]]; bones[f"finger_{n}"] = (f"hand_{n}", tuple(f0), tuple(f1)); TIP[n] = f1
+        for a, k in (("upper", 1.62), ("fore", 1.62), ("hand", 2.55)): T[f"{a}_{n}"] = carry(*SJ[f"{a}_{n}"][:2], *B[f"{a}_{n}"][1:], k)
+        w0, t0 = [np.array(B[f"hand_{n}"][q]) for q in (1, 2)]; u = unit(t0 - w0); sd = unit(np.cross(u, (0, 0, 1))); up = np.cross(sd, u); JAW[n] = (t0, u, sd, up, 1.38 if n == "l" else 1.52); bones[f"finger_{n}"] = (f"hand_{n}", tuple(t0 + up * .17 - u * .12), tuple(t0 + u * JAW[n][4]))
         for i in range(4):
-            for a, k in (("a", 2.5), ("b", 2.3), ("c", 2.1)): T[f"{a}{i}_{n}"] = carry(*SJ[f"{a}{i}_{n}"][:2], *B[f"{a}{i}_{n}"][1:], k)
+            for a, k in (("a", 3.5), ("b", 3.3), ("c", 2.9)): T[f"{a}{i}_{n}"] = carry(*SJ[f"{a}{i}_{n}"][:2], *B[f"{a}{i}_{n}"][1:], k)
     T["body"] = bmap; m = Creature(bones); m.bones = bones; geo = {}
     # The back of the shell is another plate, held by the sutures.
     v, f = Q["body"]; c = v[f].mean(1); edge = .36 + .05 * np.sin(c[:, 0] * 15 + 1) + .035 * np.sin(c[:, 0] * 37) + .22 * np.clip(np.abs(c[:, 0] - .055) - .28, 0, 1); isl = (c[:, 1] > edge) & (c[:, 2] > -.06 + .03 * np.sin(c[:, 0] * 23) + .05 * np.sin(c[:, 1] * 17))
@@ -135,20 +135,29 @@ def model():
     Q["body"] = sub(~isl); Q["lid"] = sub(isl); T["lid"] = bmap
     for n, (v, f) in Q.items():
         if not len(f): print("@@ EMPTY", n); continue
-        bone = n.replace("fix", "hand"); h, N0 = curvature(v, f); P = T[n](v); h2, N = curvature(P, f); leg = n[0] in "abc" and n[1].isdigit(); dk = np.clip(N[:, 2] * -.6 + .1, 0, .5)
+        if n[:3] in ("fin", "fix"): continue  # The thin fingers of the scan give way to modelled jaws.
+        bone = n.replace("fix", "hand"); h, N0 = curvature(v, f); P = T[n](v); h2, N = curvature(P, f); leg = n[0] in "abc" and n[1].isdigit()
+        if leg: q = P * 7.3; P = P + N * ((.020 * np.sin(q[:, 0] + 1.3 * np.sin(q[:, 2] * 1.7)) * np.sin(q[:, 1] * 1.4 + q[:, 2]) + .012 * np.sin(q[:, 0] * 3.1 + q[:, 2] * 2.6)))[:, None]
+        dk = np.clip(N[:, 2] * -.6 + .1, 0, .5)
         col = np.stack([np.clip(h * 3.2, 0, 1), 1 - np.clip(-h * 4, 0, .8) - dk * .3, np.zeros(len(v)), np.zeros(len(v))], -1); a = len(m.f)
-        m.raw(P, [tuple(x) for x in f.tolist()], P[:, :2], UNDER if leg else SHELL, bone, np.clip(col, 0, 1)); m.boxed.append((a, len(m.f), .55)); geo[n] = (P, f, N, h)
+        m.raw(P, [tuple(x) for x in f.tolist()], P[:, :2], SHELL, bone, np.clip(col, 0, 1)); m.boxed.append((a, len(m.f), .55)); geo[n] = (P, f, N, h)
     bvh = {n: BVHTree.FromPolygons([Vector(p) for p in P], [tuple(t) for t in f.tolist()]) for n, (P, f, N, h) in geo.items()}
     # Joints: dark skin between the plates. The elbow hides torn flesh that shows once the claw is gone.
     for n, s in SIDE.items():
-        g = lambda k, q: np.array(bones[k][q]); m.e(g(f"upper_{n}", 1), (.27, .27, .27), JOINT, f"upper_{n}", 20); m.e(g(f"hand_{n}", 1), (.235, .235, .235), JOINT, f"hand_{n}", 20); m.e(g(f"finger_{n}", 1), (.17, .17, .20), JOINT, f"finger_{n}", 14); u = unit(g(f"fore_{n}", 1) - g(f"upper_{n}", 1)); e = g(f"fore_{n}", 1)
+        g = lambda k, q: np.array(bones[k][q]); m.e(g(f"upper_{n}", 1), (.27, .27, .27), JOINT, f"upper_{n}", 20); m.e(g(f"hand_{n}", 1), (.235, .235, .235), JOINT, f"hand_{n}", 20); m.e(JAW[n][0] - JAW[n][1] * .08, (.27, .27, .30), JOINT, f"hand_{n}", 18); jaws(m, n); u = unit(g(f"fore_{n}", 1) - g(f"upper_{n}", 1)); e = g(f"fore_{n}", 1)
         m.e(e - u * .08, (.31, .31, .29), JOINT, f"fore_{n}", 18); m.e(e - u * .20, (.25, .25, .24), FLESH, f"upper_{n}", 18)
         for q in range(9): d = unit(rng.normal(size=3)); d = unit(d - u * d.dot(u)); o = e - u * .20 + d * rng.uniform(.03, .16); m.t([o, o + u * .14 + d * .03, o + u * .20 + d * .09 - A3(0, 0, .06)], [.028, .018, .004], GOLD if q % 3 == 0 else FLESH, f"upper_{n}", 7)
         for i in range(4):
-            m.e(g(f"a{i}_{n}", 1), (.19, .19, .17), JOINT, "body", 14); m.e(g(f"b{i}_{n}", 1), (.145, .145, .145), JOINT, f"b{i}_{n}", 14); m.e(g(f"c{i}_{n}", 1), (.10, .10, .10), JOINT, f"c{i}_{n}", 12); a, b = g(f"a{i}_{n}", 1), g(f"b{i}_{n}", 1); u = unit(b - a); up = unit(A3(0, 0, 1) - u * u[2])
-            for q in range(3): spike(m, a + u * (.42 + .24 * q) + up * .10, up + u * .3, .24 - .03 * q, .045, f"a{i}_{n}")
+            m.e(g(f"a{i}_{n}", 1), (.23, .23, .21), JOINT, "body", 14); m.e(g(f"b{i}_{n}", 1), (.185, .185, .185), JOINT, f"b{i}_{n}", 14); m.e(g(f"c{i}_{n}", 1), (.13, .13, .13), JOINT, f"c{i}_{n}", 12); a, b = g(f"a{i}_{n}", 1), g(f"b{i}_{n}", 1); u = unit(b - a); up = unit(A3(0, 0, 1) - u * u[2])
+            for q in range(3): spike(m, a + u * (.42 + .24 * q) + up * .15, up + u * .3, .30 - .03 * q, .06, f"a{i}_{n}")
             a, b = b, g(f"c{i}_{n}", 1); u = unit(b - a); o = unit(A3(FEET[2 * i + (n == "r")][3][0], FEET[2 * i + (n == "r")][3][1], .5)); o = unit(o - u * o.dot(u))
-            for q in range(3): spike(m, a + u * (.30 + .30 * q) + o * .09, o + u * .35, .19 - .03 * q, .036, f"b{i}_{n}")
+            for q in range(3): spike(m, a + u * (.30 + .30 * q) + o * .13, o + u * .35, .25 - .03 * q, .05, f"b{i}_{n}")
+            # Armour: a flared cuff with teeth over each joint, and a long bare claw as a foot.
+            for bone, p0, p1, r in ((f"a{i}_{n}", *g(f"a{i}_{n}", 1, 2), .25), (f"b{i}_{n}", *g(f"b{i}_{n}", 1, 2), .19)):
+                v = unit(p1 - p0); h = np.linalg.norm(p1 - p0); m.t([p0 + v * (h * e) for e in (.62, .70, .80, .89, .95, .93)], np.array([.62, .92, .98, 1.12, 1.24, .95]) * r, SHELL, bone, 16)
+                x = unit(np.cross(v, (.3, .2, 1))); y = np.cross(v, x)
+                for e in np.arange(6) * W2 / 6: d = x * C(e) + y * S(e); spike(m, p0 + v * h * .92 + d * r * 1.08, d * .8 + v, .17 * r / .25, .042, bone, SPINE, .1, 6)
+            p0, p1 = g(f"c{i}_{n}", 1, 2); v = unit(p1 - p0); h = np.linalg.norm(p1 - p0); m.t([p0 + v * h * e - o * .05 * S(PI * e) for e in (.42, .50, .62, .74, .86, .95, 1.02)], [.118, .150, .138, .112, .078, .042, .004], SPINE, f"c{i}_{n}", 12, wear=.9)
     # What the plate hides: a soft back, ribbed, with the heart of light behind it.
     P, f, N, h = geo["lid"]; bulge = .13 + .035 * np.sin(P[:, 1] * 17) + .02 * np.sin(P[:, 0] * 9 + 1) * np.sin(P[:, 1] * 6); I = P - N * bulge[:, None]; E_ = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
     for _ in range(9): sm = np.zeros_like(I); cn = np.zeros(len(I)); np.add.at(sm, E_[:, 0], I[E_[:, 1]]); np.add.at(sm, E_[:, 1], I[E_[:, 0]]); np.add.at(cn, E_[:, 0], 1); np.add.at(cn, E_[:, 1], 1); I = .45 * I + .55 * sm / cn[:, None]
@@ -176,7 +185,7 @@ def model():
             got.append(P[i]); L = rng.uniform(*Lr); spike(m, P[i] - N[i] * .03, N[i] + A3(0, 0, .15), L, L * .20, bone, n=9)
     out = lambda p, n: n[2] > -.35
     thorns("body", "body", 34, .27, (.22, .42), out); thorns("lid", "lid", 26, .27, (.20, .46), out)
-    for n in "lr": thorns(f"upper_{n}", f"upper_{n}", 16, .26, (.18, .34)); thorns(f"fore_{n}", f"fore_{n}", 10, .22, (.18, .32)); thorns(f"hand_{n}", f"hand_{n}", 24, .27, (.20, .40))
+    for n in "lr": thorns(f"upper_{n}", f"upper_{n}", 16, .26, (.18, .34)); thorns(f"fore_{n}", f"fore_{n}", 10, .22, (.18, .32)); thorns(f"hand_{n}", f"hand_{n}", 16, .27, (.20, .40)); [(thorns(f"a{i}_{n}", f"a{i}_{n}", 6, .17, (.12, .22)), thorns(f"b{i}_{n}", f"b{i}_{n}", 5, .19, (.10, .19))) for i in range(4)]
     # Barnacles, in families.
     for part, bone, k in (("body", "body", 9), ("lid", "lid", 6), ("upper_l", "upper_l", 3), ("hand_l", "hand_l", 4), ("hand_r", "hand_r", 3), ("fore_r", "fore_r", 2), ("upper_r", "upper_r", 3)):
         P, f, N, h = geo[part]
@@ -205,7 +214,23 @@ def model():
     for i in range(24):  # Weeds.
         part = ("body", "body", "upper_l", "upper_r", "hand_l", "hand_r")[i % 6]; P, f, N, h = geo[part]; c = np.nonzero((N[:, 2] < .35) & (N[:, 2] > -.6))[0]; j = rng.choice(c); ribbon(m, rng, P[j] - N[j] * .02, N[j] * (1, 1, 0) + 1e-3, WEED, rng.uniform(.35, .85), rng.uniform(.10, .18), part, .10)
     return m, geo, bones
-TIP = {}
+JAW = {}
+def jaws(m, n):
+    """Two great jaws, the upper one moving. Left: a crusher with molars. Right: a longer cutter with saw teeth."""
+    o, u, sd, up, L = JAW[n]; fat = 1.18 if n == "l" else .94
+    for g, bone in ((1, f"finger_{n}"), (-1, f"hand_{n}")):
+        mid = lambda t: o + u * (L * t - .10) + up * g * ((.25 * (1 - t) + .27 * S(PI * t ** .85)) * (1. if g > 0 else .92)); th = lambda t: (.30 * (1 - t) ** .62 + .03) * fat; Q = np.linspace(0, .97, 15)
+        m.fuse(lambda k: [k.ellipsoid(mid(t), (th(t) * 1.02 + .05, th(t) * .78, th(t)), "x", "root", 18, frame=np.stack([unit(mid(t + .02) - mid(t - .02)), sd, np.cross(unit(mid(t + .02) - mid(t - .02)), sd)])) for t in Q], SHELL, bone, .034, 3, (.030, .20), .55, ratio=.55)
+        q = [mid(t) for t in np.linspace(.80, 1.06, 8)]; m.t(q, np.array([.165, .16, .145, .125, .10, .072, .04, .004]) * fat * 1.05, SPINE, bone, 14, wear=.9)
+        k = 6 if n == "l" else 10
+        for i in range(k):
+            t = .16 + .66 * (i + .25 * (g < 0)) / k; T = unit(mid(t + .02) - mid(t - .02)); inn = unit(np.cross(T, sd) * g * (1 if np.dot(np.cross(T, sd), up) < 0 else -1)); c = mid(t) + inn * th(t) * .86
+            if n == "l": m.e(c, (.095, .10, .085 * (1.35 - t * .6)), SPINE, bone, 12, frame=np.stack([T, sd, inn]), wear=.9)
+            else: spike(m, c - inn * .02, inn + T * -.25, .20 - .08 * t, .062, bone, SPINE, 0, 8)
+        for i in range(7 if g > 0 else 5): t = .06 + .115 * i; spike(m, mid(t) + up * g * th(t) * .92 + sd * .05 * (-1) ** i, up * g + u * .35 + sd * .25 * (-1) ** i, .34 - .032 * i, .065, bone)
+        for i in range(5): t = rng_j.uniform(.05, .6); a = rng_j.uniform(-.5, .5); d = unit(sd * (1 if i % 2 else -1) + up * a); barnacle(m, mid(t) + d * th(t) * .74, d, rng_j.uniform(.035, .07), bone, rng_j)
+        a = np.linspace(0, W2, 26); m.t([mid(.10) + (sd * C(q) * .82 + up * S(q) * 1.03) * (th(.10) + .012) for q in a], .020, GOLD, bone, 7, wear=.9)
+rng_j = np.random.default_rng(21)
 
 def finish(m, ob, geo):
     """Adds the UV sets read by the hero materials: trims, emblem, then grime of the ground and tone of the plate."""
@@ -248,13 +273,14 @@ def rig(R, bones):
     def pose(body=(0, 0, 0), loc=(0, 0, 0), feet=None, arms=(REST, REST), snapp=(8, 8), eyes=((0, 0, 0), (0, 0, 0)), head=(0, 0, 0), jaw=0., lid=0., curl=0., sink=0.):
         """arms: elbow, wrist and base of the fingers of the left claw, in the axes of the body; the right one is mirrored."""
         f = feet or (lambda n, i: (0, 0, 0)); p = {"body": (body, A3(*loc) + (0, 0, sink)), "head": (head, (0, 0, 0)), "jaw": ((jaw, 0, 0), (0, 0, 0)), "lid": ((lid, 0, 0), (0, 0, 0))}
-        for k, (n, s) in enumerate(SIDE.items()): p[f"eye_{n}"] = (eyes[k], (0, 0, 0)); p[f"finger_{n}"] = ((0, 0, -s * snapp[k]), (0, 0, 0))
+        for k, (n, s) in enumerate(SIDE.items()): p[f"eye_{n}"] = (eyes[k], (0, 0, 0))
         def ik(n, D):
             if n != "body": return None
             o = {}; M = D["body"]; Rm = rot(M); yaw = math.radians(body[2]); Rz = np.array([[C(yaw), -S(yaw), 0], [S(yaw), C(yaw), 0], [0, 0, 1]])
             for k, (n, s) in enumerate(SIDE.items()):
                 a = np.array(M @ Vector(bones[f"upper_{n}"][1])); Q = [np.array(M @ Vector(arms[k][j:j + 3] * (s, 1, 1))) for j in (0, 3, 6)]
                 for q, L, b in zip(Q, LEN[n], ("upper", "fore", "hand")): e = a + unit(q - a) * L; o[f"{b}_{n}"] = R.swing(f"{b}_{n}", a, e); a = e
+                h = Vector(bones[f"finger_{n}"][1]); o[f"finger_{n}"] = o[f"hand_{n}"] @ Matrix.Translation(h) @ Matrix.Rotation(math.radians(max(-3., snapp[k] - 4)), 4, Vector(JAW[n][2])) @ Matrix.Translation(-h)
             for n, i, foot, d in FEET:
                 s = SIDE[n]; hip = np.array(M @ Vector(HIP[n, i])); off = np.array(f(n, i), float); F = Rz @ foot + off + (loc[0], loc[1], sink); dd = Rz @ d; lift = min(max(off[2], 0), 1); J = F - dd * (.20 + .30 * lift) + A3(0, 0, .58 - .1 * lift); up = A3(0, 0, 1)
                 if curl: g = np.array(M @ Vector(CURL[i] * (s, 1, 1))); F = F + (g - F) * curl; J = J + (g + Rm @ A3(s * .32, 0, .30) - J) * curl; up = unit(up + (Rm @ A3(s * .9, 0, .5) - up) * curl)
@@ -318,8 +344,31 @@ def rig(R, bones):
     bake("Stab", 1.8, stab)
     bake("Crush", 2.1, lambda t: pose((env(t, (0, 0), (.30, -14), (.40, -8), (.455, 3), (1, 0)), 0, env(t, (0, 0), (.36, 10), (.46, 0), (1, 0))), (0, 0, env(t, (0, 0), (.12, -.42), (.34, 1.02), (.40, 1.08), (.455, -.62), (.52, -.48), (.60, -.60), (1, 0))), lambda n, i: (0, 0, 0), [env(t, (0, REST), (.34, FLARE), (.41, FLARE), (.47, WIDE * .6 + LOW * .4), (.65, WIDE * .6 + LOW * .4), (1, REST))] * 2, (28, 28), jaw=env(t, (0, 0), (.4, 26), (1, 0))))
 
+    def hammer(side):
+        """The other claw answers a sweep: it climbs at once, waits a beat, then falls like a hammer."""
+        def fn(t):
+            a = env(t, (0, REST), (.24, UP), (.41, UP + A3(0, .1, .1, 0, .4, .1, .1, .9, 0)), (.455, DOWN), (.66, DOWN), (1, REST)); o = env(t, (0, REST), (.3, LOW), (.6, LOW), (1, REST)); k = env(t, (0, 0), (.30, 1), (.41, 1.1), (.455, -.8), (.66, -.7), (1, 0)); s = -side
+            return pose((env(t, (0, 0), (.38, -19), (.455, 11), (.66, 8), (1, 0)), s * -13 * k, s * -9 * k), (0, env(t, (0, 0), (.38, .4), (.455, -.45), (.66, -.4), (1, 0)), env(t, (0, 0), (.38, .22), (.455, -.30), (.66, -.26), (1, 0))), lambda n, i: (0, 0, .4 * (i == 0) * (SIDE[n] == s) * env(t, (0, 0), (.25, 1), (.41, 1), (.455, 0), (1, 0))), (a, o) if side < 0 else (o, a), (env(t, (0, 8), (.25, 40), (.44, 34), (.46, 0), (1, 8)), 8) if side < 0 else (8, env(t, (0, 8), (.25, 40), (.44, 34), (.46, 0), (1, 8))))
+        return fn
+    bake("HammerL", 1.7, hammer(-1)); bake("HammerR", 1.7, hammer(1))
+    def kick(t):
+        """Leans on its front, lifts the four back legs high, then drives them into the ground behind."""
+        u = env(t, (0, 0), (.30, 1), (.40, 1.08), (.455, 0), (1, 0)); b = env(t, (0, 0), (.40, .1), (.455, 1), (.62, 1), (1, 0)); return pose((env(t, (0, 0), (.36, 20), (.41, 21), (.455, -11), (.62, -9), (1, 0)), 0, 0), (0, env(t, (0, 0), (.38, -.45), (.455, .5), (.62, .45), (1, 0)), env(t, (0, 0), (.36, .1), (.455, -.25), (.62, -.2), (1, 0))), lambda n, i: (0, .75 * b + .35 * u, 1.5 * u) if i > 1 else (0, 0, 0), [env(t, (0, REST), (.35, DOWN), (.60, DOWN * .5 + REST * .5), (1, REST))] * 2, (14, 14), [(0, 0, 40 * u), (0, 0, -40 * u)])
+    bake("Kick", 1.7, kick)
+    def rage(t):
+        """The second phase: it shakes under its own shell, the plate bursts off its back, then it screams with every jaw open."""
+        q = env(t, (0, 0), (.08, 1), (.40, 1), (.46, 0), (1, 0)); cry = env(t, (0, 0), (.46, 0), (.55, 1), (.85, 1), (1, 0)); cl = lambda o: 30 * abs(S(W2 * t * 8 + o)) * cry
+        return pose((env(t, (0, 0), (.12, 13), (.38, 17), (.455, -24), (.60, -17), (.85, -15), (1, 0)), 5 * q * S(70 * t) + 1.5 * cry * S(80 * t), 4 * q * S(43 * t)), (0, env(t, (0, 0), (.4, -.2), (.5, .3), (1, 0)), env(t, (0, 0), (.12, -.5), (.38, -.62), (.455, .45), (.6, .22), (.85, .2), (1, 0))), lambda n, i: (0, 0, .5 * (i == 0) * cry * (1 + .4 * S(40 * t + 2 * (n == "r")))), [env(t, (0, REST), (.14, TUCK), (.40, TUCK), (.47, FLARE), (.86, FLARE), (1, REST))] * 2, (8 + cl(0), 8 + cl(1.3)), look(t * 3, 14), jaw=30 * cry, lid=-8 * q * abs(S(35 * t)))
+    bake("Rage", 3.2, rage)
+    def geyser(t):
+        """Plants both claws in the sand, pumps three times with its whole weight, then tears them out: the ground answers."""
+        dig = env(t, (0, 0), (.13, 1), (.40, 1), (.455, 0), (1, 0)); pump = dig * S(W2 * t * 9) * (.12 < t < .42); D = DOWN + A3(0, .1, -.15, 0, .05, -.30, 0, 0, -.45)
+        arm = env(t, (0, REST), (.12, D), (.41, D), (.47, UP), (.66, UP * .7 + REST * .3), (1, REST)) + A3(0, 0, .12 * pump, 0, 0, .10 * pump, 0, 0, 0)
+        return pose((env(t, (0, 0), (.13, 15), (.40, 19), (.47, -20), (.66, -12), (1, 0)), 2.5 * pump, 5 * pump), (0, env(t, (0, 0), (.13, -.25), (.40, -.32), (.47, .28), (1, 0)), env(t, (0, 0), (.13, -.30), (.40, -.42), (.47, .34), (.66, .15), (1, 0)) + .09 * pump), None, (arm, arm), (env(t, (0, 8), (.12, 0), (.42, 0), (.48, 42), (.7, 34), (1, 8)),) * 2, jaw=env(t, (0, 0), (.44, 0), (.5, 24), (.7, 14), (1, 0)))
+    bake("Geyser", 2.1, geyser)
+
 COLK = {}
-VIEW = [("Idle", 0), ("Walk", .3), ("SweepL", .36), ("SweepL", .46), ("SweepL", .54), ("Pinch", .38), ("Pinch", .47), ("Slam", .38), ("Slam", .47), ("Spray", .44), ("Bury", .22), ("Emerge", .40), ("Emerge", .455), ("Intro", .53), ("Intro", .80), ("Rush", .5), ("Stab", .36), ("Stab", .47), ("Crush", .38), ("Crush", .47), ("Break", .4), ("IdleHurt", 0), ("Death", .3), ("Death", 1)]
+VIEW = [("Idle", 0), ("Walk", .3), ("SweepL", .36), ("SweepL", .46), ("SweepL", .54), ("Pinch", .38), ("Pinch", .47), ("Slam", .38), ("Slam", .47), ("Spray", .44), ("Bury", .22), ("Emerge", .40), ("Emerge", .455), ("Intro", .53), ("Intro", .80), ("Rush", .5), ("Stab", .36), ("Stab", .47), ("Crush", .38), ("Crush", .47), ("HammerL", .40), ("HammerL", .47), ("Kick", .38), ("Kick", .47), ("Rage", .3), ("Rage", .7), ("Geyser", .30), ("Geyser", .48), ("Break", .4), ("IdleHurt", 0), ("Death", .3), ("Death", 1)]
 if __name__ == "__main__":
     import time; a = sys.argv[sys.argv.index("--") + 1:]; view = "--view" in a; only = next((x[7:] for x in a if x.startswith("--anim=")), ""); t0 = time.time(); clear()
     if "--scan" in a: scan(); sys.exit()

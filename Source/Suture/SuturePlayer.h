@@ -113,4 +113,6 @@ private:
 	float SafeTimer = 0.f;
 	float Kick = 0.f;
 	float Trauma = 0.f;
+	/** How far the camera is raised to stay above the ground. */
+	float Lift = 0.f;
 };

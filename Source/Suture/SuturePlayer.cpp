@@ -504,6 +504,14 @@ void ASuturePlayer::UpdateCamera(float Dt)
 	const float Force = Trauma * Trauma * Op.Shake, Time = GetWorld()->GetTimeSeconds() * 22.f;
 	Camera->SetRelativeRotation(FRotator(FMath::PerlinNoise1D(Time) * 2.2f, FMath::PerlinNoise1D(Time + 71.f) * 1.8f, FMath::PerlinNoise1D(Time + 143.f) * 3.2f) * Force);
 	Camera->SetRelativeLocation(FVector(0.f, FMath::PerlinNoise1D(Time + 211.f), FMath::PerlinNoise1D(Time + 307.f)) * Force * 16.f);
+	// Under a tall boss the view looks up and the arm sinks: the lens always stays 35 cm above the ground.
+	const FVector Eye = Arm->GetSocketLocation(USpringArmComponent::SocketName);
+	FHitResult Floor;
+	float Need = 0.f;
+	if (GetWorld()->LineTraceSingleByObjectType(Floor, FVector(Eye.X, Eye.Y, FMath::Max(Eye.Z, GetActorLocation().Z) + 90.f), Eye - FVector(0, 0, 200), FCollisionObjectQueryParams(ECC_WorldStatic)) && !Floor.bStartPenetrating && Floor.ImpactNormal.Z > 0.5f)
+		Need = FMath::Clamp(float(Floor.ImpactPoint.Z + 35.f - Eye.Z), 0.f, 400.f);
+	Lift = Need > Lift ? Need : FMath::FInterpTo(Lift, Need, Dt, 5.f);
+	if (Lift > 0.1f) Camera->AddRelativeLocation(Arm->GetSocketRotation(USpringArmComponent::SocketName).UnrotateVector(FVector(0, 0, Lift)));
 	Camera->PostProcessSettings.bOverride_SceneFringeIntensity = true;
 	Camera->PostProcessSettings.SceneFringeIntensity = Force * 4.f * Op.Fringe;
 	const float Speed = GetVelocity().Size2D();
