@@ -16,11 +16,12 @@ def veil(name, shot):
     x, y, r = ARENA[name][2], ARENA[name][3], ARENA[name][5]; d = math.hypot(x, y); k = (r + 5) / d; out.extend([f"tp {x - x * k:.1f} {y - y * k:.1f} {math.degrees(math.atan2(y, x)):.0f}", "wait 1.6", f"shot {shot}"])
 say("Passeuse", "st_01_passeuse", 4); out += ["wait 1", "shot st_02_journal"]
 say("Tavernier", "st_03_tavernier", 5); slay("Molosse", 5, "st_04_cuir"); say("Tavernier", "st_05_secret"); say("Forgeron", "st_06_forgeron")
-veil("Vharn", "st_07_voile"); slay("Soldat", 4); say("Forgeron"); veil("Vharn", "st_08_ouvert"); out += [f"tp {ARENA['Vharn'][2] + 9} {ARENA['Vharn'][3]} 180", "wait 3", "shot st_08b_scene", "tap SpaceBar", "wait 2.2", "shot st_08c_passe"]; slay("Vharn", 1); out += ["wait 1", "shot st_09_sceau"]; say("Tavernier"); slay("Theodoric", 1); out += ["wait 1", "shot st_09b_bronze"]
+veil("Vharn", "st_07_voile"); slay("Soldat", 4); say("Forgeron"); veil("Vharn", "st_08_ouvert"); out += [f"tp {ARENA['Vharn'][2] + 9} {ARENA['Vharn'][3]} 180", "wait 3", "shot st_08b_scene", "tap SpaceBar", "wait 2.2", "shot st_08c_passe"]; slay("Vharn", 1); out += ["wait 1", "shot st_09_sceau"]; say("Tavernier"); slay("Theodoric", 1); out += ["wait 1", "shot st_09b_bronze"]; slay("Karkinos", 1); say("Veilleur", "st_09c_karkinos")
 say("Veilleur", "st_10_veilleur"); slay("Drone", 4); say("Veilleur")
 for q, i, m, t, x, y, z, b in L["finds"]:
     if q == "Vannes": out += [f"tp {x - 1.6:.1f} {y - .4:.1f} 0", "wait 1.2"] + ([f"shot st_11_vanne"] if i == 0 else []) + ["tap E", "wait .5"]
-slay("Matriarche", 1); say("Fossoyeuse", "st_12_fossoyeuse"); slay("GisantRoi", 1); out.append("wait 2"); slay("GisantReine", 1); out += ["wait 1", "shot st_12b_gisants"]; say("Fossoyeuse"); slay("Husk", 5); say("Fossoyeuse"); slay("Osric", 1); slay("Ecorche", 1); say("Tavernier"); veil("Ouroth", "st_13_dernier_voile"); say("Passeuse", "st_14_fil"); veil("Ouroth", "st_15_ouvert"); slay("Ouroth", 1); out += ["wait 2", "shot st_16_fin", "wait 1"]
+out += ["tp -56 338 0", "wait 7"]  # Far from the drones: a death would reset the couple.
+slay("Matriarche", 1); say("Fossoyeuse", "st_12_fossoyeuse"); slay("GisantRoi", 1); out.append("wait 2"); slay("GisantReine", 1); out += ["wait 1", "shot st_12b_gisants"]; say("Fossoyeuse"); slay("Husk", 5); say("Fossoyeuse"); slay("Osric", 1); slay("Ecorche", 1); say("Tavernier", "st_12c_ecorche"); slay("Oceanus", 1); slay("Aion", 1); out += ["wait 1", "shot st_12d_aion"]; say("Tavernier"); veil("Ouroth", "st_13_dernier_voile"); say("Passeuse", "st_14_fil"); veil("Ouroth", "st_15_ouvert"); slay("Ouroth", 1); out += ["wait 2", "shot st_16_fin", "wait 1"]
 open("Saved/tmp/story.txt", "w").write("\n".join(out)); print(len(out), "lines", sum(float(o.split()[1]) for o in out if o.startswith("wait")), "s")
 
 # A second player watches: Tools/script.sh plays this one at the same time with -SutureJoin.

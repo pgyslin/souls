@@ -4,14 +4,18 @@
 #include "SutureGame.h"
 #include "SuturePlayer.h"
 #include "SutureWorld.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameStateBase.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "ProceduralMeshComponent.h"
+#include "UnrealClient.h"
 
 using Lib = USutureFxLib;
 namespace Sp = SutureSprite;
@@ -326,9 +330,12 @@ void ASutureOceanusTide::Rule(float Dt)
 	if (Forced == -2) { Forced = -1; FParse::Value(FCommandLine::Get(), TEXT("SutureTide="), Forced); }
 	if (Forced >= 0) Want = Forced;
 	const bool bQuiet = !Swells.ContainsByPredicate([](const FSutureSwell& S) { return S.Kind == ESutureSwell::Great; });
-	if (Want > Level && bQuiet)
+	// One step at a time, with a pause: strong blows may pass two marks at once.
+	if (Forced < 0) Want = FMath::Min(Want, Level + 1);
+	if (Want > Level && bQuiet && T > NextRise)
 	{
 		const bool bFirst = Level == 0;
+		NextRise = T + 9.f;
 		SetLevel(Want, Heights[Want], 5.f);
 		bHigh = true;
 		Turn = T + HighTide;
@@ -674,13 +681,14 @@ void USutureBossOceanus::OnFight()
 void USutureBossOceanus::OnPhase(int32 Phase)
 {
 	if (Phase < 2) return;
-	Lib::Sound(this, "Oceanus_Breath", Boss()->GetActorLocation(), 1.f, 0.85f);
+	// The scene of the broken stitches comes as soon as his blow is over.
+	bTurn = Boss()->HasAuthority() && Has("Ocea_10");
 	if (Lib::CanShow(this)) { Splash(this, Ground(Boss()->GetActorLocation()), 260.f, 50, 1100.f); Lib::Shake(this, Boss()->GetActorLocation(), 1.f, 3000.f); }
 }
 
 bool USutureBossOceanus::CanUse(FName Attack, const FSutureAttackRow& Row) const
 {
-	if (!Tide) return false;
+	if (!Tide || bTurn || (Attack == LastBlow && Same >= 2)) return false;
 	auto Busy = [this](ESutureSwell K) { return Tide->Swells.ContainsByPredicate([K](const FSutureSwell& S) { return S.Kind == K; }); };
 	// One great danger at a time.
 	if (Busy(ESutureSwell::Great)) return false;
@@ -697,6 +705,17 @@ void USutureBossOceanus::Prepare(FName Id, const FSutureAttackRow& Row)
 	const float Yaw = (Aim - At).Rotation().Yaw;
 	const FVector C = Tide->GetActorLocation();
 	Steps = 0;
+	Same = Id == LastBlow ? Same + 1 : 1;
+	// Chains: the sweep comes back at once, the slam that may close it comes late. In the second phase the chain also pulls under the mast.
+	const bool bTwo = B->GetPhase() >= 2;
+	const FName Before = LastBlow;
+	LastBlow = Id;
+	Follow = NAME_None;
+	auto Then = [this, &Row](FName Next, float Chance, float Wait) { if (FMath::FRand() < Chance && Has(Next)) { Follow = Next; FollowAt = Row.Windup + Row.Active + Wait; } };
+	if (Id == "Ocea_1") Then("Ocea_8", bTwo ? 0.8f : 0.55f, 0.24f);
+	else if (Id == "Ocea_8") Then("Ocea_2", bTwo ? 0.65f : 0.35f, 0.5f);
+	else if (Id == "Ocea_5" && bTwo) Then("Ocea_2", 0.75f, 0.45f);
+	bLong = Id == "Ocea_2" && (Before == "Ocea_8" || Before == "Ocea_5");
 	if (Id == "Ocea_3") Tide->AddSwell(ESutureSwell::Line, At + FVector(Way(Yaw) * 160.f, 0.f), Yaw, Row.Windup);
 	else if (Id == "Ocea_5") Tide->AddSwell(ESutureSwell::Chain, At + FVector(Way(Yaw) * 90.f, 0.f), Yaw, Row.Windup);
 	else if (Id == "Ocea_4")
@@ -722,13 +741,95 @@ void USutureBossOceanus::OnStrike(const FSutureAttackRow& Row)
 	ASutureEnemy* B = Boss();
 	const FName Id = B->GetLocalAction().Attack;
 	if (B->HasAuthority() && Tide && Id == "Ocea_2") Tide->AddSwell(ESutureSwell::Ring, B->GetActorLocation() + B->GetActorForwardVector() * 300.f, 0.f, 0.02f);
-	if (Id == "Ocea_1" && Lib::CanShow(this)) for (int32 i = -2; i <= 2; ++i) Splash(this, Ground(B->GetActorLocation() + B->GetActorForwardVector().RotateAngleAxis(i * 32.f, FVector::UpVector) * 470.f), 60.f, 5, 420.f);
+	const FVector Feet = Ground(B->GetActorLocation());
+	if (Id == "Ocea_9")
+	{
+		Lib::Sound(this, "Oceanus_Step", Feet, 1.f, 0.7f);
+		if (Lib::CanShow(this))
+		{
+			Lib::Shake(this, Feet, 0.8f, 2200.f);
+			for (int32 i = 0; i < 12; ++i) Splash(this, Feet + FVector(Way(i * 30.f) * 260.f, 0.f), 70.f, 5, 620.f);
+		}
+	}
+	if (Id == "Ocea_10")
+	{
+		// He calls the sea: his cry throws the water of the arena outwards.
+		Lib::Sound(this, "Oceanus_Wave", Feet, 1.f, 0.85f);
+		if (Lib::CanShow(this))
+		{
+			Lib::Shake(this, Feet, 1.2f, 4000.f);
+			Splash(this, Feet, 240.f, 60, 1500.f);
+			for (int32 i = 0; i < 16; ++i) Splash(this, Feet + FVector(Way(i * 22.5f) * 520.f, 0.f), 100.f, 6, 900.f);
+		}
+		if (B->HasAuthority() && Tide) Tide->AddSwell(ESutureSwell::Ring, B->GetActorLocation(), 0.f, 0.35f);
+	}
+	if ((Id == "Ocea_1" || Id == "Ocea_8") && Lib::CanShow(this)) for (int32 i = -2; i <= 2; ++i) Splash(this, Ground(B->GetActorLocation() + B->GetActorForwardVector().RotateAngleAxis(i * 32.f, FVector::UpVector) * 470.f), 60.f, 5, 420.f);
+}
+
+bool USutureBossOceanus::Study(float Dt)
+{
+	// Test only, -SutureOceanusStudy: every blow alone on the stage, eight pictures from the side, then from the eyes of a player.
+	static const bool bOn = FParse::Param(FCommandLine::Get(), TEXT("SutureOceanusStudy"));
+	ASutureEnemy* B = Boss();
+	if (!bOn || !B->HasAuthority()) return false;
+	B->bPassive = true;
+	static TWeakObjectPtr<ACameraActor> Eye;
+	static int32 Which = 0, Shot = 0;
+	static float Age = 0.f, Since = -1.5f;
+	static const TCHAR* Names[] = { TEXT("Ocea_1"), TEXT("Ocea_8"), TEXT("Ocea_2"), TEXT("Ocea_9"), TEXT("Ocea_3"), TEXT("Ocea_4"), TEXT("Ocea_5"), TEXT("Ocea_6"), TEXT("Ocea_7"), TEXT("Ocea_10"), TEXT("Walk"), TEXT("Jog"), TEXT("Kneel"), TEXT("Death") };
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	ASutureCharacter* P = PC ? Cast<ASutureCharacter>(PC->GetPawn()) : nullptr;
+	if ((Age += Dt) < 10.f || !P || !Arena()) return true;
+	const FVector Stage = Arena()->GetActorLocation();
+	if (!Eye.IsValid())
+	{
+		Eye = GetWorld()->SpawnActor<ACameraActor>();
+		Eye->GetCameraComponent()->bConstrainAspectRatio = false;
+		B->bDormant = false;
+		OnFight();
+	}
+	const int32 Count = UE_ARRAY_COUNT(Names), View = Which / Count;
+	if (View > 1) { UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, true); return true; }
+	const FString Name = Names[Which % Count];
+	const FSutureAttackRow* A = Name.StartsWith(TEXT("Ocea_")) ? USutureData::Get(this)->Attack(FName(*Name)) : nullptr;
+	const bool bWalk = Name == TEXT("Walk") || Name == TEXT("Jog"), bDeath = Name == TEXT("Death");
+	const float Z = B->GetActorLocation().Z;
+	P->Health = P->MaxHealth;
+	P->SetActorHiddenInGame(true);
+	P->SetActorLocation(FVector(Stage.X + 750.f, Stage.Y, P->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+	PC->SetViewTarget(Eye.Get());
+	const bool bStart = Since < 0.f && Since + Dt >= 0.f;
+	if (Since < 0.f) B->SetActorLocationAndRotation(FVector(Stage.X - (bWalk ? 300.f : 0.f), Stage.Y, Z), FRotator::ZeroRotator);
+	const FVector Look(B->GetActorLocation().X + (bWalk ? 0.f : 150.f), Stage.Y, Z + 25.f), At = View ? FVector(Stage.X + 980.f, Stage.Y + 90.f, Z - 20.f) : Look + FVector(330.f, 1150.f, 60.f);
+	Eye->GetCameraComponent()->SetFieldOfView(View ? 75.f : 50.f);
+	Eye->SetActorLocationAndRotation(At, ((View ? B->GetActorLocation() + FVector(0, 0, 60.f) : Look) - At).Rotation());
+	Since += Dt;
+	if (bWalk && Since > -0.6f) B->AddMovementInput(FVector::ForwardVector);
+	if (bStart && A) B->StartAction(ESutureActionType::Attack, FName(*Name), 0.f);
+	else if (bStart && !bWalk) B->StartAction(bDeath ? ESutureActionType::Death : ESutureActionType::GuardBreak, NAME_None, 0.f);
+	if (B->GetLocalAction().Type == ESutureActionType::Attack && B->GetLocalAction().Serial != LastSerial && B->GetAttackRow()) { LastSerial = B->GetLocalAction().Serial; Prepare(B->GetLocalAction().Attack, *B->GetAttackRow()); }
+	const float W = A ? A->Windup : 0.f, R = A ? A->Active + A->Recovery : bDeath ? 4.2f : bWalk ? 1.45f : 1.5f;
+	const float When[] = { W * 0.25f, W * 0.55f, W * 0.8f, W * 0.94f, W + 0.03f, W + R * 0.15f, W + R * 0.5f, W + R * 0.95f };
+	const float T = A ? When[FMath::Min(Shot, 7)] : R * (FMath::Min(Shot, 7) + 0.5f) / 8.f;
+	if (Shot < 8 && Since >= T)
+	{
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/ocea%d_%s_%d.png"), View, *Name, Shot), false, false);
+		++Shot;
+	}
+	else if (Shot == 8 && Since > W + R + 0.5f)
+	{
+		if (bDeath) { B->ClearAction(); }
+		++Which;
+		Shot = 0;
+		Since = -1.f;
+	}
+	return true;
 }
 
 void USutureBossOceanus::OnTick(float Dt)
 {
 	ASutureEnemy* B = Boss();
-	if (!B) return;
+	if (!B || Study(Dt)) return;
 	const FSutureAction& Do = B->GetLocalAction();
 	const FSutureAttackRow* Row = B->GetAttackRow();
 	if (B->HasAuthority() && Tide)
@@ -737,6 +838,18 @@ void USutureBossOceanus::OnTick(float Dt)
 		if (Do.Type == ESutureActionType::Attack && Row)
 		{
 			if (Do.Serial != LastSerial) { LastSerial = Do.Serial; Prepare(Do.Attack, *Row); }
+			if (!Follow.IsNone() && B->GetActionElapsed() > FollowAt)
+			{
+				const FName Next = Follow;
+				Follow = NAME_None;
+				const ASutureCharacter* T = Target();
+				if (T && T->IsAlive() && !bTurn && FVector::Dist2D(T->GetActorLocation(), B->GetActorLocation()) < 780.f)
+				{
+					UE_LOG(LogSuture, Display, TEXT("[TIDE] host chain %s then %s"), *Do.Attack.ToString(), *Next.ToString());
+					B->Use(Next);
+					return;
+				}
+			}
 			// He keeps facing the line he announced.
 			if (Do.Attack == "Ocea_3" || Do.Attack == "Ocea_5") for (const FSutureSwell& S : Tide->Swells) if ((S.Kind == ESutureSwell::Line || S.Kind == ESutureSwell::Chain) && S.Start > Tide->Now()) B->SetActorRotation(FRotator(0, S.Yaw, 0));
 			if (Do.Attack == "Ocea_7" && Steps < 3 && B->GetActionElapsed() > Row->Windup + Steps * 0.95f)
@@ -751,6 +864,31 @@ void USutureBossOceanus::OnTick(float Dt)
 			}
 		}
 	}
+	if (B->HasAuthority() && Tide && Do.Type == ESutureActionType::None)
+	{
+		if (bTurn) { bTurn = false; Behind = 0.f; B->Use("Ocea_10"); return; }
+		if (Behind > 1.5f && Tide->Now() > NextStomp && Has("Ocea_9") && !Tide->Swells.ContainsByPredicate([](const FSutureSwell& S) { return S.Kind == ESutureSwell::Great; }))
+		{
+			NextStomp = Tide->Now() + 6.5f;
+			Behind = 0.f;
+			B->Use("Ocea_9");
+			return;
+		}
+	}
+	if (B->HasAuthority() && Tide)
+	{
+		// Who stays behind his legs hears his foot.
+		bool bAny = false;
+		for (const ASutureCharacter* P : PlayersNear(B->GetActorLocation(), 440.f)) bAny |= FVector::DotProduct((P->GetActorLocation() - B->GetActorLocation()).GetSafeNormal2D(), B->GetActorForwardVector()) < -0.1f;
+		Behind = bAny ? Behind + Dt : FMath::Max(0.f, Behind - Dt * 0.7f);
+	}
+	Walk();
+	// The cry of the scene is a long breath in, then the groan at the moment of the blow.
+	if (Do.Type == ESutureActionType::Attack && Row && Do.Attack == "Ocea_10" && Do.Serial != Cried && B->GetActionElapsed() > Row->Windup - 1.75f)
+	{
+		Cried = Do.Serial;
+		Lib::Sound(this, "Oceanus_Breath", B->GetActorLocation(), 1.f);
+	}
 	// Water runs from his beard and his arms, more of it while he rises.
 	if (!B->IsAlive() || !Lib::CanShow(this) || (Rain -= Dt) > 0.f) return;
 	const bool bRises = Do.Type == ESutureActionType::Taunt;
@@ -759,6 +897,32 @@ void USutureBossOceanus::OnTick(float Dt)
 	const float Floor = B->GetActorLocation().Z - B->GetSimpleCollisionHalfHeight();
 	Lib::Emit(this, { .Frame = Sp::Streak, .Count = bRises ? 9 : 2, .At = Chin, .Box = FVector(24, 24, 40), .Speed0 = 5.f, .Speed1 = 40.f, .Life0 = 0.5f, .Life1 = 1.f, .Size0 = 7.f, .Size1 = 5.f, .Gravity = 980.f, .Stretch = 0.035f, .Alpha = 0.55f, .Over = 0.1f, .Floor = Floor, .Color = Foamy });
 	for (const TCHAR* Bone : { TEXT("lowerarm_l"), TEXT("lowerarm_r"), TEXT("pelvis") }) Lib::Emit(this, { .Frame = Sp::Streak, .Count = bRises ? 3 : 1, .At = B->GetMesh()->GetSocketLocation(Bone), .Box = FVector(30, 30, 20), .Speed1 = 25.f, .Life0 = 0.4f, .Life1 = 0.8f, .Size0 = 6.f, .Size1 = 4.f, .Gravity = 980.f, .Stretch = 0.03f, .Alpha = 0.5f, .Over = 0.12f, .Floor = Floor, .Color = Foamy });
+}
+
+bool USutureBossOceanus::Has(FName Attack) const { return USutureData::Get(Boss())->Attack(Attack) != nullptr; }
+
+float USutureBossOceanus::PauseScale() const { return bLong ? 1.9f : 1.f; }
+
+void USutureBossOceanus::Walk()
+{
+	// Every step weighs: water jumps, the ground answers.
+	ASutureEnemy* B = Boss();
+	if (!B->IsAlive() || !Lib::CanShow(this)) return;
+	const float Floor = B->GetActorLocation().Z - B->GetSimpleCollisionHalfHeight();
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const FVector Foot = B->GetMesh()->GetSocketLocation(i ? TEXT("foot_l") : TEXT("foot_r"));
+		const float H = Foot.Z - Floor;
+		if (H > 40.f) bUp[i] = true;
+		else if (bUp[i] && H < 30.f)
+		{
+			bUp[i] = false;
+			const FVector At(Foot.X, Foot.Y, Floor);
+			Splash(this, At, 46.f, 6, 330.f);
+			Lib::Sound(this, "Oceanus_Step", At, 0.55f, FMath::FRandRange(0.9f, 1.08f));
+			Lib::Shake(this, At, 0.14f, 1500.f);
+		}
+	}
 }
 
 const FBossShow* USutureBossOceanus::GetShow() const

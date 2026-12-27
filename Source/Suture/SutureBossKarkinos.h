@@ -81,6 +81,10 @@ private:
 	UFUNCTION() void OnRep_Dig();
 	void SetDig(EKarkDig To);
 	void Hunt(float Dt);
+	void OpenShell();
+	void Follow();
+	void ShowBlows(float Dt);
+	bool InFront(float Degrees) const;
 	/** Keeps a point inside the arena, with room for the body. */
 	FVector Inside(const FVector& At) const;
 	bool IsFree(const FVector& Low) const;
@@ -101,6 +105,20 @@ private:
 	bool bSolid = true;
 	bool bGoDown = false;
 	bool bReel = false;
+	bool bTestShow = false;
+	int32 ShowStep = -1;
+	int32 ShowShot = 0;
+	float ShowTime = 0.f;
+	UPROPERTY() TObjectPtr<class ACameraActor> ShowCamera;
+	bool bSecond = false;
+	bool bRage = false;
+	float RageTime = 0.f;
+	float NextKick = 0.f;
+	float LogTime = 0.f;
+	/** Blow that follows the present one, last blow and how many times in a row. */
+	FName Next;
+	FName Last;
+	int32 Times = 0;
 	float DigTime = 0.f;
 	float AboveTime = 0.f;
 	float NextDig = 0.f;

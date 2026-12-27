@@ -138,7 +138,7 @@ def staples(m, P, N, w, step=.20, size=.17, r=.022, bvh=None, seed=7, strain=Non
         i = int(np.clip(np.searchsorted(s, q) - 1, 0, len(P) - 2)); a = unit(P[min(i + 2, len(P) - 1)] - P[max(i - 2, 0)]); c = P[i] + (P[i + 1] - P[i]) * ((q - s[i]) / max(s[i + 1] - s[i], 1e-6)); n = N[i]; x = unit(np.cross(n, a) + a * rng.uniform(-.45, .45)); L = size * rng.uniform(.8, 1.25); h = .045 if strain is None else strain; ends = [c - x * L, c + x * L]
         if bvh: ends = [e + (np.array(bvh.find_nearest(Vector(e))[0]) - e) for e in ends]
         if np.linalg.norm(ends[0] - ends[1]) > L * 2.6: continue
-        T = np.linspace(-1, 1, 9); A = [(ends[0] * (1 - t) + ends[1] * (1 + t)) / 2 + n * (h * (1 - t ** 4) + r * .4) for t in T]; A[0] -= n * r * 2.4; A[-1] -= n * r * 2.4; m.t(A, r, GOLD, w, 6, wear=.9)
+        T = np.linspace(-1, 1, 8); A = [(ends[0] * (1 - t) + ends[1] * (1 + t)) / 2 + n * (h * (1 - t ** 4) + r * .4) for t in T]; A[0] -= n * r * 2.4; A[-1] -= n * r * 2.4; m.t(A, r, GOLD, w, 6, wear=.9)
         for e in ends: m.e(e - n * r * .5, (r * 1.75,) * 3, FLESH, w, 6)  # The skin swells where the thread goes in.
         if last is not None and np.linalg.norm(last - ends[0]) < step * 3: m.t([last - n * r, (last + ends[0]) / 2 + n * h * .5, ends[0] - n * r], r * .7, GOLD, w, 6, wear=.9)
         last = ends[1]
@@ -151,3 +151,8 @@ class Beast(Creature):
     def ring(s, c, r, w_, mat, w, axis="y", n=48, tilt=0., sq=1., **k):
         a = np.linspace(0, W2, n); x, y = np.cos(a) * r, np.sin(a) * r * sq
         P = np.stack({"y": (x, y * S(tilt), y * C(tilt)), "z": (x, y * C(tilt), y * S(tilt)), "x": (x * S(tilt), x * C(tilt), y)}[axis], -1); s.t(P + np.asarray(c), w_, mat, w, 10, **k)
+    def box(s, c, sz, mat, w, frame=None, bevel=.12, **k):
+        """Box with cut edges: few triangles, there are two hundred of them."""
+        h = np.asarray(sz, float) / 2; b = min(h) * min(.5, bevel * 1.2 + .06); L = []
+        for z, q in ((-h[2], None), (-h[2], b), (-h[2] + b, 0), (h[2] - b, 0), (h[2], b), (h[2], None)): L.append([(0, 0, z)] * 9 if q is None else [(x * (h[0] - (q if q else 0) - (b if i else 0)), y * (h[1] - (q if q else 0) - (0 if i else b)), z) for x, y, i in ((1, -1, 0), (1, 1, 0), (1, 1, 1), (-1, 1, 1), (-1, 1, 0), (-1, -1, 0), (-1, -1, 1), (1, -1, 1), (1, -1, 0))])
+        P = np.array(L).transpose(1, 0, 2); P = P if frame is None else P @ np.asarray(frame); k.setdefault("thick", 0); s.grid(P + np.asarray(c), mat, w, closed=True, **k)

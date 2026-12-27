@@ -100,6 +100,7 @@ private:
 	/** Server: time of the tide, of the next change of circle, and breath left to each player. */
 	float Turn = 0.f;
 	float NextSink = 0.f;
+	float NextRise = 0.f;
 	float Chew = 0.f;
 	bool bHigh = false;
 	int32 LastId = 0;
@@ -126,6 +127,7 @@ public:
 	virtual void OnStrike(const FSutureAttackRow& Row) override;
 	virtual bool CanUse(FName Attack, const FSutureAttackRow& Row) const override;
 	virtual const FBossShow* GetShow() const override;
+	virtual float PauseScale() const override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
@@ -136,4 +138,23 @@ private:
 	uint8 LastSerial = 0;
 	float Rain = 0.f;
 	int32 Steps = 0;
+
+	bool Study(float Dt);
+	bool Has(FName Attack) const;
+	/** Water and weight under each foot that comes down. Every machine. */
+	void Walk();
+	/** The blow that follows this one, and when. Server only. */
+	FName Follow;
+	float FollowAt = 0.f;
+	FName LastBlow;
+	int32 Same = 0;
+	/** Seconds that somebody has stayed behind him. */
+	float Behind = 0.f;
+	double NextStomp = 0.;
+	/** The scene of the second phase is still to come. */
+	bool bTurn = false;
+	/** A whole chain is over: a longer opening. */
+	bool bLong = false;
+	uint8 Cried = 0;
+	bool bUp[2] = { false, false };
 };

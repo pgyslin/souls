@@ -55,6 +55,7 @@ public:
 	virtual const FBossShow* GetShow() const { return nullptr; }
 
 	ASutureEnemy* Boss() const;
+	/** The arena around the boss, on every machine. */
 	ASutureArena* Arena() const;
 	/** The player the boss fights. Server only. */
 	ASutureCharacter* Target() const;
@@ -66,4 +67,7 @@ public:
 	void HurtCircle(const FVector& At, float Radius, FName Attack, float Scale = 1.f) const;
 	/** Ground under a point. */
 	FVector Ground(const FVector& At) const;
+
+private:
+	mutable TWeakObjectPtr<ASutureArena> ArenaSeen;
 };

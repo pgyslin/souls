@@ -81,6 +81,14 @@ private:
 	float Now() const;
 	bool IsOnHeart(const FSutureHit& Hit) const;
 	void Judge(float Dt);
+	/** Second and third blows: the next attack is decided during the first, and starts in its recovery. */
+	bool Chain();
+	FName ChainOf(FName Id) const;
+	/** Somebody has stood behind him for a while: he strikes under his arm without turning. */
+	bool Heel(float Dt);
+	bool IsBehind(const ASutureCharacter* Who, float Reach) const;
+	/** Pictures of every attack for the animator: -SutureEcorStudio. */
+	void Studio(float Dt);
 	void Drain();
 	void Pulse(float From, float To);
 	void SpreadRings();
@@ -122,6 +130,19 @@ private:
 	bool bSnap = false;
 	bool bKneel = false;
 	bool bReported = false;
+	/** The scene between the two phases has to be played. */
+	bool bTurn = false;
+	uint8 SeenSerial = 0;
+	FName LastUsed;
+	int32 Runs = 0;
+	FName NextBlow;
+	float BehindFor = 0.f;
+	float NextHeel = 0.f;
+	uint8 HeelSeen = 0;
+	int32 StudioStep = -1;
+	int32 StudioShot = 0;
+	float StudioTime = 0.f;
+	UPROPERTY() TObjectPtr<class ACameraActor> StudioCamera;
 	/** Life already stolen, and figures of the fight for the log. */
 	float Healed = 0.f;
 	struct FSum { int32 Hits = 0; float Raw = 0.f; float Done = 0.f; };

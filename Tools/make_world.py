@@ -42,7 +42,7 @@ def flat(c, r0, r1, z, box=None):
     d = np.hypot(X - c[0], Y - c[1]) if box is None else np.hypot(np.maximum(np.abs(X - c[0]) - box[0], 0), np.maximum(np.abs(Y - c[1]) - box[1], 0)); w = sm(r1, r0, d); H = H * (1 - w) + z * w
 flat(START, 14, 40, 15); flat((-34, 372), 5, 14, 13); flat(CROSS, 16, 40, 5); flat((-292, 60), 4, 34, ZF, (58, 44)); flat((300, 60), 27, 40, ZR); flat((NECRO[0], NECRO[1] - 22), 6, 36, ZN, (56, 62)); flat(MAW, 30, 46, ZM)
 # Arenas of the six buried kings, on places where the way was empty. Name, seal, centre, radius, height (None keeps the ground), heading of the entrance.
-KINGS = dict(Karkinos=(8, 46, 330, 22, None, -134), Theodoric=(5, -291, -93, 25, 11.1, 64), Oceanus=(9, 139, 302, 25, None, 162), Gisants=(6, -26, -134, 21, 9.2, 109), Aion=(10, -152, -75, 25, 30.4, -21), Ecorche=(7, 16, -260, 25, 9.2, 90))
+KINGS = dict(Karkinos=(8, 46, 330, 22, 3.5, -134), Theodoric=(5, -291, -93, 25, 11.1, 64), Oceanus=(9, 139, 302, 25, 3.45, 162), Gisants=(6, -26, -134, 21, 9.2, 109), Aion=(10, -152, -75, 25, 30.4, -21), Ecorche=(7, 16, -260, 25, 9.2, 90))
 for n_, (_, x_, y_, r_, z_, _) in KINGS.items():
     if z_ is not None: flat((x_, y_), r_ + 1, r_ * 2, z_)
 # Mirror lake: knee deep, so that everybody can wade through it. Islands carry the great tree and some ruins.
@@ -158,7 +158,7 @@ def rim(n, r, f, gap=26, a0=0.):  # Calls f(x, y, angle) around a centre, except
     for i in range(n):
         a = a0 + 360 * i / n
         if abs((a - yaw_ + 540) % 360 - 180) > gap: f(x_ + r * math.cos(math.radians(a)), y_ + r * math.sin(math.radians(a)), a, i)
-OPEN = ("Theodoric", "Gisants", "Ecorche")  # Only the bosses that are finished: a missing one would close the last door for ever.
+OPEN = ("Theodoric", "Gisants", "Ecorche", "Karkinos", "Oceanus", "Aion")  # Only the bosses that are finished: a missing one would close the last door for ever.
 for n_, (seal_, x_, y_, r_, z_, yaw_) in KINGS.items():
     if n_ not in OPEN: keep.append((x_, y_, r_ + 1)); continue
     arena({"Gisants": "GisantRoi"}.get(n_, n_), seal_, x_, y_, r_, yaw_); e_ = math.radians(yaw_)
@@ -168,7 +168,7 @@ for n_, (seal_, x_, y_, r_, z_, yaw_) in KINGS.items():
     if n_ == "Gisants": put("PlazaTomb", x_, y_, 0, z=z_ - .02); rim(8, r_ + 3, lambda x, y, a, i: put("Obelisk" if i % 2 else "PillarBroken", x, y, a, r=2)); rim(14, r_ + 7, lambda x, y, a, i: put(f"Tomb{1 + i % 3}", x, y, a + 90 + 9 * (i % 3 - 1), r=1.3)); glow(x_, y_, 14, "void", 150)
     if n_ == "Ecorche": put("PlazaTomb", x_, y_, 0, z=z_ - .02, s=r_ / 21); rim(16, r_ + 4, lambda x, y, a, i: put("Tooth" if i % 2 else "RibArch", x, y, a + (90 if i % 2 else 0), z=z_ - .6, s=.55 + .12 * (i % 3), r=2.5)); glow(x_, y_, 15, "blood", 170)
     if n_ == "Aion": put("PlazaRound", x_, y_, 0, z=z_ - .02, s=r_ / 20); rim(12, r_ + 3, lambda x, y, a, i: put("StandingStone", x, y, a + 90, z=h(x, y) - .3, s=1.5 + .2 * (i % 3), r=2)); glow(x_, y_, 15, "gold", 190)
-    if n_ == "Oceanus": rim(7, r_ + 2, lambda x, y, a, i: put("PillarBroken" if i % 2 else "Pillar", x, y, a * 3, z=h(x, y) - .4, s=1.1, pitch=(i % 3 - 1) * 6, r=2), gap=40); glow(x_, y_, 15, "arc", 150)
+    if n_ == "Oceanus": put("PlazaRound", x_, y_, 0, z=z_ - .02, s=r_ / 20); rim(7, r_ + 2, lambda x, y, a, i: put("PillarBroken" if i % 2 else "Pillar", x, y, a * 3, z=h(x, y) - .4, s=1.1, pitch=(i % 3 - 1) * 6, r=2), gap=40); glow(x_, y_, 15, "arc", 150)
     if n_ == "Karkinos": rim(5, r_ + 3, lambda x, y, a, i: put("GiantAnchor" if i == 2 else "PillarBroken", x, y, a, z=h(x, y) - (3.5 if i == 2 else .4), roll=12 if i == 2 else 0, s=.7 if i == 2 else 1., r=3), gap=40); glow(x_, y_, 13, "gold", 130)
 for x, y, z, w in ((250, -420, 95, 0), (90, -380, 120, 50), (330, -240, 135, 100), (160, -160, 150, 200), (-260, -380, 140, 20), (380, 260, 130, 70), (-420, 260, 120, 140), (0, 0, 190, 300)): S.append(["WorldShard", x, y, z, rng.uniform(-14, 14), w, rng.uniform(-14, 14), round(rng.uniform(.9, 1.9), 2)])
 # Wayside ruins

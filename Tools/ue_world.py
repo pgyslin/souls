@@ -77,7 +77,7 @@ def intro():
         return a
     IDLE = "/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle"
     for i, (n, w, an) in enumerate((("Chevalier", "Longsword", "A_Idle_Knight"), ("Gunslinger", "Revolver", IDLE), ("Sorcier", "Staff", IDLE), ("Chronarque", "ClockBlade", IDLE), ("TisseFaille", "RiftBlade", "A_Idle_Knight"))): actor(n, P[f"h{i}"], P["camA"], an, w, off=i * .7)
-    actor("Chevalier", P["rimh"], P["ou"], "A_Idle_Knight", "Longsword"); actor("Vharn", P["vh"], P["vc"], "A_Idle_Knight", "Anchorblade", 1.55); actor("Matriarche", P["mh"], P["mc"], "A_Spider_Idle"); actor("Osric", P["oh"], P["oc"], IDLE, "KingMaul", 1.6); actor("Ouroth", P["ou"], P["ouc"], "A_Ouroth_Roar", s=2.6)
+    actor("Chevalier", P["rimh"], P["ou"], "A_Idle_Knight", "Longsword"); actor("Vharn", P["vh"], P["vc"], "A_Idle_Vharn", "Vharn_Anchor", 1.55); actor("Matriarche", P["mh"], P["mc"], "A_Spider_Idle"); actor("Osric", P["oh"], P["oc"], IDLE, "KingMaul", 1.6); actor("Ouroth", P["ou"], P["ouc"], "A_Ouroth_Roar", s=2.6)
     SKY = 1400; far = [(0, 0, 0, 2.2), (150, 60, -40, 1.6), (-160, 120, 30, 1.8), (60, 220, 60, 2.6), (-90, 260, -70, 1.4), (240, 260, 20, 2.0), (-260, 300, 40, 2.4), (120, 420, -20, 3.2), (-60, 480, 70, 2.2), (330, 480, -60, 2.6)]
     for i, (x, y, z, k) in enumerate(far):
         a = put(unreal.SutureProp, x, y, SKY + z, i * 70, i % 3 * 5 - 5, i % 4 * 5 - 7, name="Monde", folder="Intro"); a.weapon.set_static_mesh(mesh("WorldShard")); a.set_actor_scale3d(V(k, k, k)); a.drift = V(30 * (i % 3 - 1), -60, 12 * (i % 2)); a.spin = Ro(roll=0, pitch=0, yaw=1.2 - i % 3)

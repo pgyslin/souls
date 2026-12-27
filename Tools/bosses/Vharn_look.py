@@ -1,5 +1,5 @@
 # Vharn: plate that spent years under the sea. Dark pitted steel, wide rust, salt on the edges, canvas gone green-grey. The gold sutures and the crack (slots Suture and Crack) get their power from USutureBossVharn.
-_V = mix(STEEL, tex="SteelPit", Tint=(.115, .120, .122), WearColor=(.46, .45, .42), Tiling=2.2, Rough=1., RoughAdd=.12, Contrast=1., Bump=1.1, Stain=1., Scratch=.6, Wear=1.0, Dirt=1.8, DirtColor=(.105, .040, .016), TrimOn=0)
+_V = mix(STEEL, tex="SteelPit", Tint=(.115, .120, .122), WearColor=(.46, .45, .42), Tiling=2.2, Rough=1., RoughAdd=.12, Contrast=1., Bump=1.1, Stain=1., Scratch=.6, Wear=1.0, Dirt=1.45, DirtColor=(.070, .029, .014), TrimOn=0)
 _C = mix(CLOTH, Tint=(.040, .056, .054), WearColor=(.125, .150, .140), Tiling=4.2, Stain=.9, Dirt=1.5, DirtColor=(.030, .030, .020), Fuzz=.20)
 LOOKS["Vharn"] = dict(Metal=_V, Metal2=mix(_V, Tint=(.075, .080, .084), Dirt=1.6), Rust=mix(_V, Tint=(.140, .070, .038), WearColor=(.36, .22, .13), Metal=.45, Rough=1.25, RoughAdd=.22, Scratch=.1, Stain=1.1, Dirt=1.2, DirtColor=(.060, .022, .010), Wear=.8),
     Trim=mix(_V, tex="Bronze", Tint=(.20, .155, .075), WearColor=(.50, .40, .22), Dirt=1.7, DirtColor=(.030, .100, .080)), Rivet=mix(_V, Tint=(.19, .15, .085), WearColor=(.5, .42, .28)), Iron=mix(_V, Tint=(.085, .082, .080), WearColor=(.42, .38, .33), Tiling=1.6, Dirt=2., Bump=1.3),

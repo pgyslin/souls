@@ -78,6 +78,13 @@ def limb_seam(k, bone, t, r, w, n=11, mat="Soul"):
     def out(q, s): o = c + d * s; v = f[0] * math.cos(q) + f[1] * math.sin(q); h = tr.ray_cast(Vector(o + v * .16), Vector(-v), .16); return (A(*h[0]) if h[0] is not None else o + v * r), v
     k.tube(np.array([out(q, 0)[0] - out(q, 0)[1] * .0005 for q in np.linspace(0, 2 * PI, 31)[:-1]]), .0036, mat, w, 6, closed=True, glow=.7)
     for q in np.linspace(0, 2 * PI, n + 1)[:-1]: (p, v), (m, _), (s, _) = out(q, -.017), out(q, 0), out(q, .017); k.tube(curve([p - v * .003, p + v * .002, lerp(p, s, .5) + v * (.006 + max(0, (m - lerp(p, s, .5)) @ v)), s + v * .002, s - v * .003], 11), .0022, "Rivet", w, 7)
+def robew(k, sway=.80, top=.98, low=.50):
+    """Heavy robe: both legs push it together, the shins hardly lift it."""
+    def f(V):
+        t = smooth(top, low, V[:, 2]) * sway; x = smooth(-.26, .26, V[:, 0]); c = smooth(.57, .30, V[:, 2]) * .30; W = np.zeros((len(V), len(k.gn))); g = k.gn.index
+        for n, q in (("pelvis", 1 - t), ("thigh_l", t * x * (1 - c)), ("thigh_r", t * (1 - x) * (1 - c)), ("calf_l", t * x * c), ("calf_r", t * (1 - x) * c)): W[:, g(n)] = q
+        return W
+    return f
 def Osric(light=False):
     k = Kit("Osric"); T = k.torso_loft(chest=1.05, waist=.98)
     k.undersuit((["ClothC", "Mail", "Leather2"], lambda V: np.where((np.abs(V[:, 0]) > .440) | (V[:, 2] > 1.56), -1, np.where(V[:, 2] < .93, 2, np.where((V[:, 2] > 1.30) | (np.abs(V[:, 0]) > .22), 1, 0)))), .005); k.gloves("Leather2", .085)
@@ -86,7 +93,7 @@ def Osric(light=False):
     k.gorget(mat="Bronze", n=2); q = len(k.P); k.pauldron(1.26, mat="Metal2", side="r", n=5); k.pauldron(1.06, mat="Metal", side="l", n=3); q = len(k.P); k.arms(mat="Metal"); k.gauntlets(mat="Metal", knuckle="Trim"); dye(k, q, -1, dict(Metal="Metal2")); k.padded("Mail")
     k.sleeve(lining="ClothC", mat="ClothB", v0=.34, amp=.016, v1=.60, flare=.048, drop=.150, edges="vV", side="l", seed=9)
     # Two robes of two kings sewn together at the middle, each with its own length.
-    hips = k.bvh([p for p in k.P if p["by"] in ("cuirass", "fauld", "legs")]); E = k.envelope(-.002); sk = k.skirtw(.88, .98, .50)
+    hips = k.bvh([p for p in k.P if p["by"] in ("cuirass", "fauld", "legs")]); E = k.envelope(-.002); sk = robew(k)
     G = k.drapery(E, 1.000, .820, off=.004, spread=.110, folds=21, amp=(.004, .044), nu=420, nv=120, seed=5, start=.35, vary=.6, tree=hips, gap=.011); k.cloth(G, "ClothC", sk, closed=True, edges="", hem=0, wr=.0030, torn=rags(4, .32, 17, True), fray=260, size=.0088, dirt=mud(.40, .72, 3), tag="robe"); robe = k.bvh([p for p in k.P if p["tag"] == "robe" or p["by"] in ("fauld", "cuirass")])
     G = k.drapery(E, 1.004, .74, -52, 1, (5, 0), off=.013, spread=.135, folds=6, amp=(.004, .040), nu=150, nv=120, seed=15, start=.30, tree=robe, gap=.010); k.cloth(G, "ClothB", sk, band=.040, hem=0, size=.0085, torn=tatters(5, .030, .012, 3, .06, .014), fray=60, lining="ClothB", dirt=mud(.45, .75, 4), tag="robe"); left_ = k.last
     G = k.drapery(E, 1.004, .66, -1, 50, (0, 5), off=.014, spread=.132, folds=6, amp=(.004, .038), nu=150, nv=110, seed=18, start=.30, tree=robe, gap=.011); k.cloth(G, "ClothA", sk, band=.046, hem=0, size=.0085, torn=tatters(8, .040, .014, 3, .05, .012), fray=60, lining="ClothC", dirt=mud(.45, .75, 6), tag="robe")
@@ -105,9 +112,9 @@ def Osric(light=False):
     bk = k.bvh([p for p in k.P if p["by"] in ("cuirass",)])
     for bn, t, r, w in ((("upperarm_l", "lowerarm_l"), .60, .06, "upperarm_l"), (("upperarm_r", "lowerarm_r"), .60, .06, "upperarm_r")): limb_seam(k, bn, t, r, w)
     # Burial mantle, the ermine and its black tails.
-    back = k.bvh([p for p in k.P if p["by"] in ("Osric", "cuirass", "gorget", "fauld", "cloth", "pauldron") and p["tag"] not in ("under", "sleeve")]); G, pins = k.cloak(length=1.34, tree=back, folds=13, amp=(.014, .092), vary=.8, seed=12, spread=.150); G = k.clear(G, back, .016); cpw = (lambda a, b: (lambda V: (lambda t: a(V) * (1 - t) + b(V) * t)(smooth(1.02, .72, V[:, 2])[:, None])))(k.capew(), k.skirtw(.88, .98, .45)); k.cloth(G, "ClothA", cpw, band=.060, hem=0, size=.0095, U2=sewn(.44, .42, -1), lining="ClothC", edges="uUV", torn=tatters(9, .040, .012, 4, .06, .014), fray=140, dirt=mud(.50, .75, 7), tag="cape"); [seam(k, u_, .05, .95, cpw) for u_ in (.235, .765)]; patch(k, .58, .70, .66, .78, "ClothB", cpw, 3); patch(k, .28, .37, .80, .89, "ClothC", cpw, 5); patch(k, .44, .52, .86, .93, "ClothB", cpw, 8)
+    back = k.bvh([p for p in k.P if p["by"] in ("Osric", "cuirass", "gorget", "fauld", "cloth", "pauldron") and p["tag"] not in ("under", "sleeve")]); G, pins = k.cloak(length=1.34, tree=back, folds=13, amp=(.014, .092), vary=.8, seed=12, spread=.150); G = k.clear(G, back, .016); cpw = (lambda a, b: (lambda V: (lambda t: a(V) * (1 - t) + b(V) * t)(smooth(1.02, .72, V[:, 2])[:, None])))(k.capew(), robew(k, .60)); k.cloth(G, "ClothA", cpw, band=.060, hem=0, size=.0095, U2=sewn(.44, .42, -1), lining="ClothC", edges="uUV", torn=tatters(9, .040, .012, 4, .06, .014), fray=140, dirt=mud(.50, .75, 7), tag="cape"); [seam(k, u_, .05, .95, cpw) for u_ in (.235, .765)]; patch(k, .58, .70, .66, .78, "ClothB", cpw, 3); patch(k, .28, .37, .80, .89, "ClothC", cpw, 5); patch(k, .44, .52, .86, .93, "ClothB", cpw, 8)
     domes = k.coat("pauldron", .008); m = k.mantle(z0=1.552, r0=(.118, .112, .128), r1=(.170, .205, .262), drop=.082, amp=.008, folds=9, key="osric_mantle", off=.018, a0=40, a1=320, nu=110, nv=34, extra=[shell(T, off=.030)] + domes); S = surf(m); fw = k.soft(["clavicle_l", "clavicle_r", "spine_05", "spine_04", "upperarm_l", "upperarm_r"], 14); k.sheet(S, "ClothA", fw, roll=0, hem=.006, size=.011, thick=.004, back="full")
-    k.pelt(S, 1900, .052, .021, "Fur", fw, lift=.36, droop=.50, seed=2, seg=2, out=(0, 0, 1.30), blades=5, jit=.34); k.pelt(S, 60, .060, .012, "Fur2", fw, lift=.52, droop=.45, seed=7, seg=3, out=(0, 0, 1.30), blades=5, jit=.10, rows=4)
+    k.pelt(S, 1350, .056, .025, "Fur", fw, lift=.36, droop=.50, seed=2, seg=2, out=(0, 0, 1.30), blades=5, jit=.34); k.pelt(S, 60, .060, .012, "Fur2", fw, lift=.52, droop=.45, seed=7, seg=3, out=(0, 0, 1.30), blades=5, jit=.10, rows=4)
     # The king who wears the crown: an old man, half of his face still under gold. White beard.
     z0 = 1.690; k.relic("goethe", (-.004, -.052, z0 + .118), .96, "Flesh", "head"); face_ = k.P[-1]; C0 = A(0, .000, 1.668); k.sheet(lambda u, v_: (lambda a, t: C0 + np.stack(np.broadcast_arrays(np.cos(a) * np.sin(t) * .072, np.sin(a) * np.sin(t) * np.where(np.sin(a) < 0, .066, .088), np.cos(t) * .100), -1))(np.asarray(u)[:, None] * 2 * PI, .05 + np.asarray(v_)[None] * (PI - .1)), "Black", "head", closed=True, edges="", roll=0, back=None, size=.014, dents=0); skull = k.P[-1]
     V, L = face_["V"], face_["L"].reshape(-1, 3); c = V[L].mean(1); gold = c[:, 0] > .010 + .010 * np.sin(c[:, 2] * 60); M = np.asarray(face_["M"]).copy(); M[gold] = k.slot("Gold"); face_["M"] = M
@@ -115,7 +122,7 @@ def Osric(light=False):
     for z in np.linspace(z0 + .060, z0 - .078, 9):
         q = [on(ft, .010 + .010 * math.sin(z * 60) + e * .009, z) for e in (-1, 0, 1)]; k.tube(curve([q[0][0] + A(0, .002, 0), q[0][0] - A(0, .002, 0), q[1][0] - A(0, .0052, 0), q[2][0] - A(0, .002, 0), q[2][0] + A(0, .002, 0)], 11), .0014, "Rivet", "head", 6)
     k.coif([(1.640, -.002, .066, .100, .080), (1.600, -.002, .078, .110, .088), (1.560, -.002, .102, .122, .110), (1.520, -.002, .138, .140, .146)])
-    ch = k.bvh([p for p in k.P if p["by"] in ("cuirass", "coif", "gorget", "deathmask") or any(p is q_ for q_ in (skull, face_))]); beard(k, face_, ch, z0, .185, 2600)
+    ch = k.bvh([p for p in k.P if p["by"] in ("cuirass", "coif", "gorget", "deathmask") or any(p is q_ for q_ in (skull, face_))]); beard(k, face_, ch, z0, .135, 1700, width=.0027); q_ = k.P[-1]["V"]; q_[:, 1] += .070 * smooth(1.615, 1.47, q_[:, 2])
     hair = lambda u, v: (lambda a, z: np.stack(np.broadcast_arrays(np.sin(a) * (.086 + .012 * np.asarray(v)[None]), .018 + np.cos(a) * (.098 + .012 * np.asarray(v)[None]), z), -1))(lerp(-118, 118, np.asarray(u)[:, None]) * DEG, 1.765 - np.asarray(v)[None] * .10); k.pelt(hair, 300, .190, .020, "Plume2", (lambda V: (lambda t: {"head": t, "spine_05": 1 - t})(smooth(1.50, 1.60, V[:, 2]))), lift=.10, droop=.35, seed=5, seg=4, out=(0, 0, 1.7), blades=5, jit=.12, sway=.3)
     # Seven crowns, one inside the other, none of them straight.
     w = "head"; o = A(0, .008, 0); crown(k, o + A(0, 0, 1.752), .0980, .070, "Bronze", w, "wall", (3, 4), 9, .06, .024, 1); crown(k, o + A(.004, 0, 1.770), .1010, .092, "Gold", w, "lily", (-7, -5), 8, .16, .024, 2, broken=(5,)); crown(k, o + A(-.004, .002, 1.792), .0945, .100, "Silver", w, "ray", (8, 2), 13, .22, .018, 3, gems=False, broken=(3, 9)); crown(k, o + A(.003, .004, 1.812), .0900, .100, "Metal2", w, "thorn", (-5, 7), 9, .20, .020, 4, broken=(2,)); crown(k, o + A(0, .004, 1.838), .0850, .105, "Trim", w, "lily", (6, -6), 9, .18, .022, 5); crown(k, o + A(-.004, .006, 1.866), .0770, .100, "Bone", w, "thorn", (-9, 3), 7, .14, .018, 6, gems=False, broken=(4,)); crown(k, o + A(.002, .006, 1.892), .0680, .125, "Gold", w, "lily", (4, 5), 6, .30, .020, 7)
@@ -123,7 +130,7 @@ def Osric(light=False):
     a = np.linspace(0, 2 * PI, 41)[:-1]
     for z, r in ((1.785, .094), (1.835, .086), (1.885, .072)): k.tube(np.stack([np.sin(a) * r, .010 - np.cos(a) * r * 1.13, z + .006 * np.sin(a * 2 + z * 40)], 1), .0050, "Soul", w, 6, closed=True, glow=.6)
     for e in (-1, 1):  # Hands of the dead hold the crown up: it is too heavy for one man.
-        dead_arm(k, (e * .155, .150, 1.440), (e * .142, .080, 1.755), 0 if e > 0 else 180, "Flesh" if e > 0 else "Bone", e, "ClothA" if e > 0 else "ClothC")
+        dead_arm(k, (e * .155, .150, 1.440), (.137 if e > 0 else -.112, .080, 1.755), 0 if e > 0 else 180, "Flesh" if e > 0 else "Bone", e, "ClothA" if e > 0 else "ClothC")
     k.battle(("cuirass", "pauldron", "arms", "legs", "fauld"), 34, 40, seed=8, ln=(.02, .070), wd=(.0007, .0017), size=(.014, .045), deep=(.0014, .0040), slots=("Metal", "Metal2", "Bronze"))
     return k
 def ghost(k):
@@ -137,7 +144,7 @@ def maul():
     k = arsenal.Gear("Osric", "Maul"); k.grip(-.150, .110, .0165, mat="Leather", turns=21); H = .70
     k.turned([(.0150, .108), (.0215, .116), (.0170, .130), (.0150, .150), (.0150, .300), (.0225, .312), (.0225, .330), (.0160, .344), (.0160, .520), (.0240, .532), (.0270, .548), (.0240, .562), (.0190, .580), (.0230, H - .06), (.0330, H - .04), (.0300, H - .02)], "Metal2", 36); k.turned([(.0230, .306), (.0262, .312), (.0262, .330), (.0230, .336)], "Trim", 36); k.turned([(.0250, .526), (.0310, .538), (.0310, .558), (.0250, .570)], "Trim", 36)
     k.turned([(.0150, -.148), (.0200, -.156), (.0165, -.170), (.0150, -.190), (.0150, -.330), (.0220, -.342), (.0300, -.362), (.0330, -.385), (.0270, -.408), (.0130, -.422), (.0002, -.440)], "Metal2", 36); k.turned([(.0335, -.392), (.0365, -.385), (.0335, -.378)], "Trim", 36)
-    t = np.linspace(0, 1, 90); [k.tube(np.stack([np.cos(t * 26 + a) * .0158, np.sin(t * 26 + a) * .0158, lerp(z0, z1, t)], 1), .0022, "Trim", "root", 7) for a in (0, PI) for z0, z1 in ((.150, .300), (.344, .520), (-.190, -.330))]
+    t = np.linspace(0, 1, 66); [k.tube(np.stack([np.cos(t * 26 + a) * .0158, np.sin(t * 26 + a) * .0158, lerp(z0, z1, t)], 1), .0022, "Trim", "root", 7) for a in (0, PI) for z0, z1 in ((.150, .300), (.344, .520), (-.190, -.330))]
     # Head: dark core that glows between seven ribs, a small face under each arch.
     core = lambda z: float(np.interp(z, [H - .03, H + .04, H + .16, H + .28, H + .34], [.034, .066, .078, .062, .036]))
     k.turned([(core(z), z) for z in np.linspace(H - .03, H + .34, 26)], "Metal2", 56); [k.turned([(core(z_) + .001, z_ - .007), (core(z_) + .006, z_), (core(z_) + .001, z_ + .007)], "Trim", 56) for z_ in (H + .055, H + .262)]
@@ -145,7 +152,7 @@ def maul():
     for i in range(7):
         a = 2 * PI * i / 7; d, s = A(math.cos(a), math.sin(a), 0), A(-math.sin(a), math.cos(a), 0); R = np.array([d, UP, s]); V, F = extrude([(x, y + H) for x, y in rib[::-1]], -.0075, .0075); k.take(bevel(mesh_ob(np.asarray(V, float) @ R, F), .0042, 2, 30), "Bronze" if i % 2 else "Metal2", "root", sharp=30.)
         P = np.array([d * (x + .003) + UP * (y + H) for x, y in rib[1:11]]); k.tube(curve(P, 60), .0046, "Trim", "root", 8); k.gem(d * .172 + UP * (H + .150), d, .0100, facets=8)
-        b_ = a + PI / 7; n = A(math.cos(b_), math.sin(b_), 0); deathmask(k, ("athena", "visage", "goethe", "saxilby", "visage", "goethe", "athena")[i], n * .070 + UP * (H + .152), n + UP * .05, .142, ("Gold", "Silver", "Stone", "Bone", "Bronze", "Gold", "Silver")[i], "root", .5, 1500); [k.tube(np.array([A(math.cos(b_ + e * q), math.sin(b_ + e * q), 0) * (core(z) + .0015) + UP * z for z, q in zip(np.linspace(H + .064, H + .253, 24), .24 + .10 * np.sin(np.linspace(0, PI, 24)))]), .0030, "Soul", "root", 6, glow=.8) for e in (-1, 1)]; [k.turned([(.0050, -.006), (.0062, 0), (.0002, .006)], "Rivet", 10, n * core(H + z) + UP * (H + z), n) for z in (.036, .285)]
+        b_ = a + PI / 7; n = A(math.cos(b_), math.sin(b_), 0); deathmask(k, ("athena", "visage", "goethe", "saxilby", "visage", "goethe", "athena")[i], n * .070 + UP * (H + .152), n + UP * .05, .142, ("Gold", "Silver", "Stone", "Bone", "Bronze", "Gold", "Silver")[i], "root", .5, 1000); [k.tube(np.array([A(math.cos(b_ + e * q), math.sin(b_ + e * q), 0) * (core(z) + .0015) + UP * z for z, q in zip(np.linspace(H + .064, H + .253, 24), .24 + .10 * np.sin(np.linspace(0, PI, 24)))]), .0030, "Soul", "root", 6, glow=.8) for e in (-1, 1)]; [k.turned([(.0050, -.006), (.0062, 0), (.0002, .006)], "Rivet", 10, n * core(H + z) + UP * (H + z), n) for z in (.036, .285)]
     k.turned([(.050, H + .325), (.060, H + .335), (.060, H + .352), (.046, H + .360), (.030, H + .372)], "Trim", 42)
     crown(k, (0, 0, H + .345), .056, .075, "Gold", "root", "lily", (0, 0), 7, .22, .016, 3, sq=1.)
     k.turned([(.030, H + .350), (.038, H + .372), (.034, H + .394), (.020, H + .412), (.0002, H + .418)], "Trim", 32, smooth_it=True); cross(k, (0, 0, H + .455), (0, -1, 0), .042, "root") if False else k.turned([(.004, H + .414), (.007, H + .424), (.0125, H + .436), (.0002, H + .452)], "Soul", 8, glow=.9); return k
@@ -157,8 +164,8 @@ if __name__ == "__main__":
         if "--no-look" not in a: look([ob], WORK + "maul.jpg", ((-20, 4, (0, 0, .32), 1.65), (-20, 8, (0, 0, .90), .52), (60, 40, (0, 0, .90), .52)), colors=B, size=(700, 1000))
         sys.exit()
     gh = "ghost" in a; k = Osric(gh); k.cull(); k.settle(); k.name = "Osric"
-    R = dict(Osric=.17, undersuit=.22, legs=.13, cuirass=.20, gauntlets=.14, gloves=.13, pelt=1., beard=1., crown=.30, pauldron=.20, arms=.20, sabatons=.18, tongue=.16, dead_arm=.25, deathmask=.6, gash=.25, padded=.3, sleeve=.4, gorget=.3, fauld=.35, patch=.3, turned=.3, relic=.6, seam=.4)
-    thin(k, {q: v * (.42 if gh and v < 1 else 1) for q, v in R.items()}, .16 if gh else .4); by = {}
+    R = dict(Osric=.125, undersuit=.22, legs=.10, cuirass=.17, gauntlets=.14, gloves=.13, pelt=1., beard=1., crown=.26, pauldron=.20, arms=.20, sabatons=.18, tongue=.16, dead_arm=.25, deathmask=.55, gash=.12, padded=.15, staples=.45, belt=.25, limb_seam=.5, sole=.4, seal=.5, sleeve=.28, gorget=.3, fauld=.35, patch=.14, turned=.16, relic=.30, seam=.25)
+    thin(k, {q: v * (.17 if gh and v < 1 else .5 if gh else .655 if v < 1 else 1) for q, v in R.items()}, .10 if gh else .28); by = {}
     for p in k.P: by[p["by"]] = by.get(p["by"], 0) + int((np.asarray(p["T"]) - 2).sum())
     print("@@ by", sorted(by.items(), key=lambda x: -x[1])[:16]); ob = k.finish(ao="--draft" not in a); print("@@ final", sum(len(p.vertices) - 2 for p in ob.data.polygons)); pre = "ghost" if gh else "body"
     if gh: k.name = "OsricGhost"

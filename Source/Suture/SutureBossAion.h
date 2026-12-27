@@ -5,6 +5,7 @@
 #include "SutureBoss.h"
 #include "SutureBossAion.generated.h"
 
+class ACameraActor;
 class ASutureFxActor;
 class UPointLightComponent;
 class UPoseableMeshComponent;
@@ -175,12 +176,19 @@ private:
 	void Wake(const FPast& Past);
 	void Clear(const TCHAR* Why);
 	void Entrance(float Elapsed, float Before);
+	/** Option -SutureAionStudio: every action alone, eight pictures from the side and eight from the player's place. */
+	void Studio(float Dt);
 
 	UPROPERTY() TObjectPtr<USutureAionDress> Parts;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Light;
+	UPROPERTY() TObjectPtr<ACameraActor> StudioCamera;
+	float StudioTime = 1000.f;
+	int32 StudioStep = -1;
+	int32 StudioShot = 0;
 	uint8 Seen = 0;
 	float Last = 0.f;
 	float NextDust = 0.f;
+	float DeadFor = 0.f;
 
 	// Server only.
 	TArray<FPast> Notes;
@@ -189,6 +197,10 @@ private:
 	float NextDome = 0.f;
 	uint8 AimSerial = 0;
 	uint8 LeapSerial = 0;
+	uint8 Chained = 0;
+	FName LastUsed;
+	int32 Repeats = 0;
+	bool bCry = false;
 	int32 Written = 0;
 	int32 Replayed = 0;
 };

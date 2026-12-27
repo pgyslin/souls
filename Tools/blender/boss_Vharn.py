@@ -158,7 +158,7 @@ def knight():
     pl = k.bvh([p for p in k.P if p["by"] in ("cuirass", "gorget")]); k.chain(k.laid(pl, curve([(.170, -.150, 1.455), (.090, -.250, 1.360), (-.020, -.260, 1.255), (-.120, -.220, 1.150), (-.175, -.130, 1.085)], 60), lift=.014), .0150, "Rust", k.CW, hook=False)
     P, N = k.hoop(b, (0, -.012, 1.045), n=361, off=.010, wide=.02)
     for a_, d_ in ((42, .30), (52, .22), (318, .26)): p = P[a_]; n_ = unit(N[a_] * [1, 1, 0]); k.chain([p, p + n_ * .030 - UP * .07, p + n_ * .034 - UP * d_ * .6, p + n_ * .030 - UP * d_], .0125, "Rust", w0, hook=False)
-    W = k.fore; a_ = np.linspace(0, 2 * PI * 3.6, 200); vv = np.linspace(.30, .86, 200); C = np.array([W([x % (2 * PI)], [y], .0290)[0, 0] for x, y in zip(a_, vv)]); links_(k, C, .0125, "Rust", {"lowerarm_l": 1.})
+    W = k.fore; a_ = np.linspace(0, 2 * PI * 3.6, 200); vv = np.linspace(.30, .86, 200); C = np.array([W([x % (2 * PI)], [y], .0370)[0, 0] for x, y in zip(a_, vv)]); links_(k, C, .0125, "Rust", {"lowerarm_l": 1.})
     # The sea cloak: heavy canvas, gathered on two rings, torn by the years; a roll of rope at its top.
     tr = k.bvh([p for p in k.P if p["by"] in ("cuirass", "gorget", "fauld", "legs", "knight", "pauldron", "cloth")]); G, pins = k.cloak(z=1.470, length=1.30, tree=tr, pin=(.150, .100, 1.520), corner=(.240, .150, 1.430), seed=8, spread=.16, folds=12, amp=(.012, .078), nu=380, nv=150); cw = k.capew(); hol = moth(14, 5, .30, .95); k.cloth(G, "ClothA", cw, edges="", hem=0, wr=.0034, torn=rags(12, .42, 15), tear=lambda u, v, G_: hol(u, v, G_), fray=420, size=.0062, thick=.0050, dirt=mud(.14, .70, 6)); cl = k.P[-1]
     for u_, v_, u2, v2, m_, s_ in ((.30, .34, .42, .45, "ClothB", 4), (.60, .30, .70, .41, "ClothC", 6)): patch(k, u_, u2, v_, v2, m_, cw, s_)

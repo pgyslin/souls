@@ -61,6 +61,20 @@ ASutureEnemy* ASutureEnemy::Spawn(UWorld* World, FName Id, const FTransform& At,
 	return E;
 }
 
+void ASutureEnemy::PossessedBy(AController* NewController)
+{
+	AActor* Maker = GetOwner();
+	Super::PossessedBy(NewController);
+	SetOwner(Maker);
+}
+
+void ASutureEnemy::UnPossessed()
+{
+	AActor* Maker = GetOwner();
+	Super::UnPossessed();
+	SetOwner(Maker);
+}
+
 void ASutureEnemy::OnRep_EnemyId() { if (HasActorBegunPlay() && !Row) Setup(); }
 
 void ASutureEnemy::OnRep_Phase() { if (Logic && bLogicReady) Logic->OnPhase(Phase); }

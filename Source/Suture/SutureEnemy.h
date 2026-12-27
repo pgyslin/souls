@@ -19,6 +19,9 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float Dt) override;
+	/** The owner stays the arena, the spawn point or the summoner: the engine would put the controller in its place. */
+	virtual void PossessedBy(AController* NewController) override;
+	virtual void UnPossessed() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual bool IsEnemy() const override { return true; }
 	virtual float ReceiveHit(const FSutureHit& Hit) override;

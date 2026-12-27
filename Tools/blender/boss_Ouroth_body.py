@@ -41,7 +41,7 @@ def model():
     # --- The scan takes the shape of the giant.
     pl = (U - A3(.165, 0, 1.26)) @ unit(A3(.95, 0, .10)); arm = smooth(-.012, .058, pl) * (U[:, 2] < 1.45); hd = smooth(1.475, 1.530, U[:, 2] - .35 * (U[:, 1] + .03)); T = trunk(U); T = T * (1 - hd[:, None]) + headmap(U) * hd[:, None]; A, AW, FW = limb(U, ARM, FD, [8.6, 9.4, 9.0, 8.4], (0, .1, 1)); P = T * (1 - arm[:, None]) + A * arm[:, None]
     rim = np.zeros(len(P), bool); e_, n_ = np.unique(np.sort(np.concatenate([F0[:, [0, 1]], F0[:, [1, 2]], F0[:, [2, 0]]]), 1), axis=0, return_counts=True); rim[e_[n_ == 1].ravel()] = True; edge = relax(rim.astype(float)[:, None], E0, 14)[:, 0]; hold = 1 - np.clip(edge * 6, 0, 1); fing = sum(FW.values()) * arm
-    hx, hy, hz = np.abs(V0[:, 0]), V0[:, 1], V0[:, 2]; dig = .15 * np.exp(-((hx - .033) / .017) ** 2 - ((hz - 1.578) / .013) ** 2) * (hy < -.08) + .20 * np.exp(-((hx - .056) / .022) ** 2 - ((hz - 1.532) / .020) ** 2 - ((hy + .085) / .035) ** 2) + .13 * np.exp(-((hx - .070) / .020) ** 2 - ((hz - 1.600) / .025) ** 2 - ((hy + .080) / .03) ** 2) - .07 * np.exp(-((hz - 1.592) / .008) ** 2 - ((hx - .030) / .024) ** 2) * (hy < -.09); hn = normals(P, F0); P = P - hn * (dig * hd)[:, None]
+    hx, hy, hz = np.abs(V0[:, 0]), V0[:, 1], V0[:, 2]; dig = .15 * np.exp(-((hx - .033) / .017) ** 2 - ((hz - 1.578) / .013) ** 2) * (hy < -.08) + .20 * np.exp(-((hx - .056) / .022) ** 2 - ((hz - 1.532) / .020) ** 2 - ((hy + .085) / .035) ** 2) + .13 * np.exp(-((hx - .070) / .020) ** 2 - ((hz - 1.600) / .025) ** 2 - ((hy + .080) / .03) ** 2) - .07 * np.exp(-((hz - 1.592) / .008) ** 2 - ((hx - .030) / .024) ** 2) * (hy < -.09); hn = normals(P, F0); P = P - hn * (sg * dig * hd)[:, None]
     # Muscles: what stands above the smooth body is raised again, at two sizes.
     s1, s2 = relax(P, E0, 14), relax(P, E0, 90); P = P + ((P - s1) * .55 + (s1 - s2) * .85) * (hold * (1 - .75 * hd) * (1 - .7 * np.clip(fing + smooth(.90, .86, U[:, 2]) * arm, 0, 1)))[:, None]
     P *= np.stack([sg, np.ones_like(sg), np.ones_like(sg)], 1); N = normals(P, F0); body = hold * (1 - hd)
@@ -64,7 +64,7 @@ def model():
         v, f, x = take(P, F0, sel, X); v = hem(v, f); v, f, x = thin(v, f, x, tris); w_ = x[:, :nb]; w_ = np.where(w_ < .02, 0, w_); w_ /= w_.sum(1, keepdims=True)
         if over: w_ = m.wt(over, v)
         a = len(m.v); put(m, v, f, mat, w_, .42, k=3.4); m.info[a] = np.clip(x[:, nb], 0, 1); return v, f
-    m.info = {}; tris = 80000 if QUICK else 150000; sv, sf = skin(~hole & ~gone, tris, SKIN); m.back = sb = tree(sv, sf); far = np.abs(sv[:, 0]) < 1.55 - .25 * smooth(2.6, 2.0, sv[:, 2]); m.torso = tree(sv, sf[far[sf].all(1)])
+    m.info = {}; m.clean = []; tris = 80000 if QUICK else 86000; sv, sf = skin(~hole & ~gone, tris, SKIN); m.back = sb = tree(sv, sf); far = np.abs(sv[:, 0]) < 1.55 - .25 * smooth(2.6, 2.0, sv[:, 2]); m.torso = tree(sv, sf[far[sf].all(1)])
     cv, cf, cx_ = take(P + N * .012, F0, hole & ~gone, X); cv = hem(cv, cf); cv, cf, cx_ = thin(cv, cf, cx_, 9000); a = len(m.v); put(m, cv, cf, SKIN, "sew", .42); m.info[a] = np.zeros(len(cv)); cb = tree(cv, cf)
     print("@@ skin", len(sf), "cover", len(cf), "box", sv.min(0).round(2), sv.max(0).round(2), flush=True)
     # Rims: thick wet lips where the skin is cut, curled strips around the chest.
@@ -97,7 +97,7 @@ def like(sw):
     return f
 def faces(m, sb, sw):
     """Faces of the swallowed, pressed from the inside against the stretched skin."""
-    g = 34 if QUICK else 44; q = np.linspace(-1.25, 1.25, g); A_, B_ = np.meshgrid(q, q * 1.2, indexing="ij"); k = 1 / np.maximum(1, np.hypot(A_ / 1.25, B_ / 1.5) + 1e-6); A_, B_ = A_ * k, B_ * k; far = np.hypot(A_ / 1.25, B_ / 1.5)
+    g = 32; q = np.linspace(-1.25, 1.25, g); A_, B_ = np.meshgrid(q, q * 1.2, indexing="ij"); k = 1 / np.maximum(1, np.hypot(A_ / 1.25, B_ / 1.5) + 1e-6); A_, B_ = A_ * k, B_ * k; far = np.hypot(A_ / 1.25, B_ / 1.5)
     for c, r, tu in FACES:
         r = r * 1.12; o, n = snap(sb, [c]); o, n = o[0], unit(n[0] * (1, 1, .5)); x = unit(np.cross(Z3, n)); u = np.cross(n, x); x, u = x * C(tu) + u * S(tu), u * C(tu) - x * S(tu); G_ = np.zeros((g, g, 3)); hh = np.full((g, g), np.nan)
         for i in range(g):
@@ -105,12 +105,12 @@ def faces(m, sb, sw):
         bad = np.isnan(hh); hh[bad] = np.nanmin(hh) if not bad.all() else 0.; base = hh.copy()
         for _ in range(30): b = hh.copy(); b[1:-1, 1:-1] = (hh[:-2, 1:-1] + hh[2:, 1:-1] + hh[1:-1, :-2] + hh[1:-1, 2:]) / 4; hh = np.where(far < .8, b, hh)
         F_ = o + x * (A_ * r)[..., None] + u * (B_ * r)[..., None]; z = relief(o, n, r, "", F_.reshape(-1, 3), 1., 0., (x, u)).reshape(g, g); ring = np.sin(np.arctan2(B_, A_) * 11 + 3 * A_) * np.exp(-((far - .80) / .13) ** 2) * .035 * r
-        P = F_ + n * (hh + z + ring - .035 * smooth(.88, 1., far))[..., None]; dk = np.clip(relief.D(A_, B_) * 1.1, 0, .85); m.grid(P, SKIN, like(sw), thick=0, flip=True, wear=.7, dark=dk)
+        P = F_ + n * (hh + z + ring - .035 * smooth(.88, 1., far))[..., None]; dk = np.clip(relief.D(A_, B_) * 1.1, 0, .85) * smooth(1., .7, far); m.clean.append((len(m.v), dk.ravel())); m.grid(P, SKIN, like(sw), thick=0, flip=True, wear=.7, dark=dk)
 def veins(m, sb, sw, rng):
     """Swollen veins that run along the muscles."""
     lk = like(sw); starts = [(s * x, y, z, d) for s in (-1, 1) for x, y, z, d in ((1.5, -1, 4.6, (.5, 0, -1)), (1.2, -1, 4.4, (.9, 0, -.5)), (2.2, -.8, 4.0, (.3, 0, -1)), (2.9, -.2, 3.3, (0, -.4, -1)), (2.4, -1, 2.9, (0, -.5, -1)), (2.8, -.7, 2.3, (0, -.5, -1)), (2.2, -1.6, 1.3, (0, -.7, -1)), (.45, -1.3, 5.0, (.3, .3, -.4)), (.6, -.6, 5.3, (.3, .8, -.3)), (.8, 1.3, 4.5, (.3, .1, -1)), (.5, 1.4, 3.9, (.4, 0, -1)), (1.1, -.3, 3.2, (-.3, 0, -1)), (.9, -.7, 2.8, (-.2, 0, -1)))]
     for x, y, z, d in starts:
-        for b in range(2):
+        for b in range(1 + (x > 1.4)):
             p, n = snap(sb, [(x + b * .12, y, z)]); p, n = p[0], n[0]; d_ = unit(d); P, N = [p], [n]
             for i in range(26): d_ = unit(d_ + rng.normal(size=3) * .42 + A3(*d) * .25); d_ = unit(d_ - n * d_.dot(n)); q, n = snap(sb, [p + d_ * .065]); p, n = q[0], n[0]; P.append(p); N.append(n)
             P, N = np.array(P), np.array(N)
@@ -123,9 +123,9 @@ def chest_inside(m, rng):
     """The hollow where the swallowed worlds burn: wet wall, real ribs that open like teeth, a small sun and what turns around it."""
     b = np.load(SCAN + "ouroth_bones.npz"); core = A3(0, -.42, 3.72); wall = m.near(["spine", "chest"], 4); u, v = np.linspace(0, W2, 49), np.linspace(.04, PI * .62, 30); UU, VV = np.meshgrid(u, v, indexing="ij"); D = np.stack([np.cos(UU) * np.sin(VV), np.cos(VV), -np.sin(UU) * np.sin(VV)], -1); q = D.reshape(-1, 3); rr = 1 + .07 * fbm(q, 2.2, 1, 3).reshape(49, 30) + .05 * np.sin(D[..., 2] * 17 + 2 * np.sin(UU * 3)); W_ = core + A3(0, .06, -.10) + D * A3(.84, .66, 1.02) * rr[..., None]
     m.grid(W_, FLESH, wall, thick=0, closed=True, flip=False, wear=.7, dark=.35 * (D[..., 1] > 0))
-    V = b["V_ripcage"].astype(float); F = b["F_ripcage"]; V = (V - A3(-7.4105, 0, 1.327)) * .90 + A3(0, .004, 1.243); keep = ~((np.abs(V[:, 0]) < .030 + .012 * np.sin(V[:, 2] * 90) + .010 * np.sin(V[:, 2] * 37)) & (V[:, 1] < -.03)); V, F = take(V, F, keep); V[:, 0] *= .88; P = trunk(V); fr_ = smooth(.02, -.10, V[:, 1]); P[:, 1] -= .16 * fr_; P[:, 0] += np.sign(P[:, 0]) * .10 * fr_; P, F, _ = thin(P, F, np.ones((len(P), 1)), 12000 if QUICK else 26000); put(m, P, F, BONE, wall, .8, k=2.5)
+    V = b["V_ripcage"].astype(float); F = b["F_ripcage"]; V = (V - A3(-7.4105, 0, 1.327)) * .90 + A3(0, .004, 1.243); keep = ~((np.abs(V[:, 0]) < .030 + .012 * np.sin(V[:, 2] * 90) + .010 * np.sin(V[:, 2] * 37)) & (V[:, 1] < -.03)); V, F = take(V, F, keep); V[:, 0] *= .88; P = trunk(V); fr_ = smooth(.02, -.10, V[:, 1]); P[:, 1] -= .16 * fr_; P[:, 0] += np.sign(P[:, 0]) * .10 * fr_; P, F, _ = thin(P, F, np.ones((len(P), 1)), 12000 if QUICK else 9000); put(m, P, F, BONE, wall, .8, k=2.5)
     m.e(core, (.24, .24, .24), G["Core"], "core", 24, glow=1.); kinds = ("Ember", "Arc", "Time", "Void", "Leaf", "White", "Blood", "Ember")
-    for i in range(8): a = i * 2.4; r = .36 + .045 * i; o = core + A3(C(a) * r, S(a) * r * .75, .22 * S(a * 1.7)); m.e(o, (.045 + .02 * (i % 3),) * 3, G[kinds[i]], "core", 12, glow=1.); m.ring(core, r, .006, GOLD, "core", "z", 40, .3 * S(i * 1.3))
+    for i in range(8): a = i * 2.4; r = .36 + .045 * i; o = core + A3(C(a) * r, S(a) * r * .75, .22 * S(a * 1.7)); m.e(o, (.022 + .010 * (i % 3),) * 3, G[kinds[i]], "core", 12, glow=1.); m.ring(core, r, .006, GOLD, "core", "z", 40, .3 * S(i * 1.3))
     for i in range(16):  # Tendons between the wall and the sun, and gold threads that hold it.
         d = unit(rng.normal(size=3) * (1, .7, 1.2)); a, c = core + d * A3(.80, .55, 1.0), core + d * .20; mid = (a + c) / 2 + rng.normal(size=3) * .10; Q = CubicSpline(np.arange(3), [a, mid, c])(np.linspace(0, 2, 12)); m.t(Q, np.interp(np.linspace(0, 1, 12), [0, .5, 1], [.05, .014, .022]) if i % 2 else .009, FLESH if i % 2 else GOLD, {"chest": np.repeat([np.linspace(1, .3, 12)], 9, 0).ravel(), "core": np.repeat([np.linspace(0, .7, 12)], 9, 0).ravel()}, 8)
 
@@ -136,13 +136,13 @@ def head(m, rng, sb, V0, P):
     for sel, w, dz in ((~low, "head", 0), (low, "jaw", 1)):
         v, f = take(V, F, sel); q = v.copy()
         if dz: q = (v - A3(0, -.045, 1.530)); q[:, 0] *= 1.10; q[:, 1] *= 1.16; q[:, 2] *= 1.22; q = q @ np.array(Matrix.Rotation(math.radians(17), 3, "X")).T; q += A3(0, -.045, 1.530)
-        w_, h = headmap(q), 0; w_, f, _ = thin(w_, f, np.ones((len(w_), 1)), (9000 if QUICK else 22000) if not dz else 13000); put(m, w_, f, BONE, w, .8, k=2.8)
+        w_, h = headmap(q), 0; w_, f, _ = thin(w_, f, np.ones((len(w_), 1)), (9000 if QUICK else 13000) if not dz else 8000); put(m, w_, f, BONE, w, .8, k=2.8)
     H = lambda x, y, z: headmap(A3(x, y, z)[None])[0]
     # Throat: a wet funnel from the palate to the neck, with three rings of hooked teeth and the light of the furnace at the bottom.
     ax = [H(0, -.128, 1.500), H(0, -.095, 1.500), H(0, -.055, 1.497), H(0, -.015, 1.480), H(0, .005, 1.455)]; Q = CubicSpline(np.arange(5), ax)(np.linspace(0, 4, 26)); r = np.interp(np.linspace(0, 1, 26), [0, .3, .7, 1], [.30, .34, .27, .10]); T = unit(np.gradient(Q, axis=0)); X = np.tile([1., 0, 0], (26, 1)); Y = np.cross(T, X); th = np.linspace(0, W2, 33); Gd = np.stack([Q + (X * C(a) * 1.05 + Y * S(a) * .92) * (r * (1 + .06 * np.sin(np.arange(26) * 1.4) + .03 * S(5 * a)))[:, None] for a in th]); tw = lambda v: m.wt({"head": np.full(len(v), .55), "jaw": np.full(len(v), .45)}, v); m.grid(Gd, FLESH, tw, thick=0, closed=True, flip=True, wear=.8)
     for k, (i, n) in enumerate(((3, 22), (8, 18), (13, 14))):
         for j in range(n): a = W2 * (j + .5 * (k % 2)) / n; o = Q[i] + (X[i] * C(a) * 1.05 + Y[i] * S(a) * .92) * r[i]; inw = unit(Q[i] - o); m.t([o - inw * .03, o + inw * .11 - T[i] * .04, o + inw * .17 + T[i] * .07], [.030, .020, .002], BONE, "jaw" if o[2] < Q[i][2] else "head", 7, wear=.5)
-    m.e(Q[20], (.17, .17, .17), G["Core"], "neck", 14, glow=1.); tg = CubicSpline(np.arange(4), [H(0, -.03, 1.478), H(.004, -.075, 1.482), H(.0, -.115, 1.470), H(-.006, -.150, 1.462)])(np.linspace(0, 3, 20)); m.t(tg, np.linspace(.13, .02, 20), FLESH, "jaw", 12, wear=.9)
+    m.e(Q[23], (.10, .10, .10), G["Core"], "neck", 14, glow=1.); tg = CubicSpline(np.arange(4), [H(0, -.03, 1.478), H(.004, -.075, 1.482), H(.0, -.115, 1.470), H(-.006, -.150, 1.462)])(np.linspace(0, 3, 20)); m.t(tg, np.linspace(.13, .02, 20), FLESH, "jaw", 12, wear=.9)
     for s, n in ((1, "l"), (-1, "r")):
         # Cheeks: strips of skin that stretch between the face and the jaw.
         for i, (y0, z0, y1, z1, x0, x1) in enumerate(((-.062, 1.535, -.052, 1.488, .066, .058), (-.080, 1.530, -.072, 1.478, .061, .054), (-.098, 1.527, -.092, 1.470, .053, .047), (-.045, 1.520, -.028, 1.470, .064, .058))):
@@ -165,7 +165,7 @@ def head(m, rng, sb, V0, P):
 def wounds(m, sb, rng):
     """Old wounds closed with gold. Some carry their own bone: they snap when he comes undone."""
     def wound(w, pts, step=.22, size=.17, r=.022, glow="Core"):
-        P = CubicSpline(np.arange(len(pts)), pts)(np.linspace(0, len(pts) - 1, 26 * len(pts))); P, N = snap(sb, P); keep = np.concatenate([[True], np.linalg.norm(np.diff(P, axis=0), axis=1) < .16]); P, N = P[keep], N[keep]
+        P = CubicSpline(np.arange(len(pts)), pts)(np.linspace(0, len(pts) - 1, 26 * len(pts))); P, N = snap(sb, P); cut = [0, *(np.where(np.linalg.norm(np.diff(P, axis=0), axis=1) > .13)[0] + 1), len(P)]; k = int(np.argmax(np.diff(cut))); P, N = P[cut[k]:cut[k + 1]], N[cut[k]:cut[k + 1]]
         for _ in range(3): P[1:-1] = P[1:-1] * .5 + (P[2:] + P[:-2]) * .25
         q = np.linspace(0, 1, len(P)); th = np.sin(q * PI) ** .5; ww = w if w not in ("st_l", "st_r", "st_n") else {"st_l": "upper_l", "st_r": "upper_r", "st_n": "neck"}[w]; wf = m.near([ww]) if ww in ("upper_l", "upper_r") else m.near(None, 6); m.t(P - N * .012, .055 * th + .004, FLESH, wf, 8, wear=.5); m.t(P + N * .022, .020 * th + .002, G[glow], wf, 6, glow=1.); staples(m, P, N, w, step, size, r, sb, int(abs(P[0][0] * 100)) + 3)
     wound("st_l", [(1.55, -1., 4.7), (2.0, -1., 4.2), (2.3, -.9, 3.7), (2.6, -.6, 3.3)]); wound("st_r", [(-1.35, -.9, 4.9), (-1.9, -.9, 4.5), (-2.0, -1., 3.9), (-2.7, -.5, 3.4)])
@@ -180,7 +180,7 @@ def spine(m, sb, rng):
     for i, (n, z) in enumerate(zip(names, zs)):
         h = sb.ray_cast(Vector((0, 3, z)), Vector((0, -1, 0)))
         if h[0] is None: h = sb.find_nearest(Vector((0, 1.2, z)))
-        V, F = b["V_" + n].astype(float), b["F_" + n]; c = V.mean(0); c[1] = V[:, 1].max(); n_ = unit(np.array(h[1]) * (0, 1, 1)); a = math.atan2(n_[2], n_[1]); k = 7.2 + 1.6 * S(PI * i / (len(names) - 1)); v = (V - c) * k * A3(1.05, 1.25, 1.) @ np.array(Matrix.Rotation(a, 3, "X")).T + np.array(h[0]) + n_ * .30; put(m, v, F, BONE, wf, .9, k=2.2)
+        V, F = b["V_" + n].astype(float), b["F_" + n]; c = V.mean(0); c[1] = V[:, 1].max(); n_ = unit(np.array(h[1]) * (0, 1, 1)); a = math.atan2(n_[2], n_[1]); k = 7.2 + 1.6 * S(PI * i / (len(names) - 1)); v = (V - c) * k * A3(1.05, 1.25, 1.) @ np.array(Matrix.Rotation(a, 3, "X")).T + np.array(h[0]) + n_ * .30; v, F, _ = thin(v, F, np.ones((len(v), 1)), 1100); put(m, v, F, BONE, wf, .9, k=2.2)
         if i % 2 == 0: spike(m, np.array(h[0]) + n_ * .22, unit(n_ + A3(0, 0, .55)), .42 + .30 * S(PI * i / 18), .075, wf, BONE, .2, 9)
         o = np.array(h[0]); m.t([o + A3(C(q) * .30, 0, 0) + np.cross(n_, (1, 0, 0)) * S(q) * .13 + n_ * .015 for q in np.linspace(0, W2, 17)], .045, FLESH, wf, 7)
 
@@ -192,7 +192,7 @@ def hands(m, rng):
 
 def second_arms(m, d, rng, sb):
     """Thinner arms, taken from someone else, sewn on the shoulder blades. They hold the wheel."""
-    V, F = d["V"].astype(float), d["F"]; keep = ((V - A3(.150, 0, 1.30)) @ unit(A3(.95, 0, .25)) > 0) & (V[:, 2] > .69); V, F = take(V, F, keep); V, F = big(V, F); P, W, FW = limb(V, ARM2, FG, [6.6, 7.2, 6.8, 6.2], (.35, -1, .1)); E = edges(F); s1 = relax(P, E, 12); s2 = relax(P, E, 60); q = 1 - sum(FW.values()); P = P + ((P - s1) * .6 + (s1 - s2) * .9) * (q * .9)[:, None]; P += normals(P, F) * (fbm(P, 2., 8, 3) * .022 * q)[:, None]; cols = [W] + [x[:, None] for x in FW.values()]; X = np.concatenate(cols, 1); P, F, X = thin(P, F, X, 16000 if QUICK else 34000); el = unit(U_EL - ARM2.q[0])
+    V, F = d["V"].astype(float), d["F"]; keep = ((V - A3(.150, 0, 1.30)) @ unit(A3(.95, 0, .25)) > 0) & (V[:, 2] > .69); V, F = take(V, F, keep); V, F = big(V, F); P, W, FW = limb(V, ARM2, FG, [6.6, 7.2, 6.8, 6.2], (.35, -1, .1)); E = edges(F); s1 = relax(P, E, 12); s2 = relax(P, E, 60); q = 1 - sum(FW.values()); P = P + ((P - s1) * .6 + (s1 - s2) * .9) * (q * .9)[:, None]; P += normals(P, F) * (fbm(P, 2., 8, 3) * .022 * q)[:, None]; cols = [W] + [x[:, None] for x in FW.values()]; X = np.concatenate(cols, 1); P, F, X = thin(P, F, X, 16000 if QUICK else 12500); el = unit(U_EL - ARM2.q[0])
     for n, s in SIDE:
         v = P * (s, 1, 1); f = F if s > 0 else F[:, ::-1]; w = {f"up2_{n}": X[:, 0], f"fo2_{n}": X[:, 1], f"ha2_{n}": X[:, 2]}; w.update({f"g{j}{i}_{n}": X[:, 3 + k] for k, (j, i) in enumerate(FW)}); t = smooth(.25, -.05, (P - ARM2.q[0]) @ el); w[f"up2_{n}"] = w[f"up2_{n}"] * (1 - t); w["chest"] = t; a = len(m.v); put(m, v, f, SKIN, bw(m, w), .5, k=3.); m.info[a] = smooth(6.2, 7.6, v[:, 2]) * .9
         o, el_ = ARM2.q[0] * (s, 1, 1), el * (s, 1, 1); x = unit(np.cross(el_, Z3)); y = np.cross(x, el_); bt = tree(v, f); R_ = [o + el_ * .42 + (x * C(q_) + y * S(q_)) * .8 for q_ in np.linspace(0, W2, 40)]; RP = [];
@@ -207,14 +207,14 @@ def lower(m, rng, sb):
     def mass(t):
         for c, r in (((0, .12, 1.72), (1.02, .84, .44)), ((0, .12, 1.35), (1.12, .98, .52)), ((0, .14, .95), (1.02, .92, .50))): t.ellipsoid(c, r, "x", "root", 22)
         for i in range(TN): J = np.array(TJ[i]); Q = CubicSpline(np.arange(6), J)(np.linspace(0, 1.9, 14)); t.tube(Q, np.linspace(.50, .30, 14), "x", "root", n=16); t.ellipsoid(Q[-1], (.30,) * 3, "x", "root", 12)
-    a = len(m.v); wf = m.near(["body"] + [f"t{i}{k}" for i in range(TN) for k in range(3)], 5); v = m.fuse(mass, TENT, wf, .075 if QUICK else .060, 4, (.10, .7), .5); m.info[a] = np.zeros(len(v))
+    a = len(m.v); wf = m.near(["body"] + [f"t{i}{k}" for i in range(TN) for k in range(3)], 5); v = m.fuse(mass, TENT, wf, .075 if QUICK else .060, 4, (.10, .7), .5, None, .30); m.info[a] = np.zeros(len(v))
     for i in range(TN):
-        J = np.array(TJ[i]); n = 74 if not QUICK else 44; q = np.linspace(1.0, 5, n); Q = CubicSpline(np.arange(6), J)(q); s = (q - 1) / 4; r = np.interp(s, [0, .25, .6, 1], [.40, .29, .17, .035]) * (1 + .035 * np.sin(q * 26 + i) + .02 * np.sin(q * 61)); Q[:, 2] = np.maximum(Q[:, 2], r * .92 + .01); T = unit(np.gradient(Q, axis=0)); X = unit(np.cross(T, Z3)); Y = np.cross(X, T); th = np.linspace(0, W2, 25); Gd = np.zeros((25, n, 3)); dk = np.zeros((25, n)); ph = rng.random(3) * 6
+        J = np.array(TJ[i]); n = 58 if not QUICK else 44; q = np.linspace(1.0, 5, n); Q = CubicSpline(np.arange(6), J)(q); s = (q - 1) / 4; r = np.interp(s, [0, .25, .6, 1], [.40, .29, .17, .035]) * (1 + .035 * np.sin(q * 26 + i) + .02 * np.sin(q * 61)); Q[:, 2] = np.maximum(Q[:, 2], r * .92 + .01); T = unit(np.gradient(Q, axis=0)); X = unit(np.cross(T, Z3)); Y = np.cross(X, T); th = np.linspace(0, W2, 19); Gd = np.zeros((19, n, 3)); dk = np.zeros((19, n)); ph = rng.random(3) * 6
         for k, a in enumerate(th): bump = 1 + .05 * S(5 * a + ph[0]) + .035 * np.sin(9 * a + q * 7 + ph[1]) + .10 * max(0, S(a)) ** 6 * (1 + .6 * np.sin(q * 26)); flat = 1 - .16 * max(0, -S(a)); Gd[k] = Q + (X * C(a) + Y * S(a) * flat) * (r * bump)[:, None]; dk[k] = .35 * max(0, -S(a))
         wt = m.near([f"t{i}{k}" for k in range(5)] + ["body"], 6); a0 = len(m.v); m.grid(Gd, TENT, wt, thick=0, closed=True, wear=1., dark=dk, wearmap=.28 * np.maximum(0, np.sin(q * 26 + i))[None] * np.maximum(0, np.sin(th))[:, None])
         for j in range(8 if not QUICK else 4):  # Suckers along both sides, bone hooks on the back.
             k = int((.10 + .10 * j) * n)
-            for sd in (-1, 1): o = Q[k] + (X[k] * sd * .88 - Y[k] * .42) * r[k]; dd = unit(X[k] * sd * .9 - Y[k] * .35); m.lathe([(r[k] * .30, -.02), (r[k] * .34, .05), (r[k] * .26, .075), (r[k] * .16, .03), (.001, .02)], FLESH, wt, 10, o, np.stack([T[k], np.cross(dd, T[k]), dd]), wear=.8)
+            for sd in (-1, 1): o = Q[k] + (X[k] * sd * .88 - Y[k] * .42) * r[k]; dd = unit(X[k] * sd * .9 - Y[k] * .35); m.lathe([(r[k] * .30, -.02), (r[k] * .34, .05), (r[k] * .26, .075), (r[k] * .16, .03), (.001, .02)], FLESH, wt, 8, o, np.stack([T[k], np.cross(dd, T[k]), dd]), wear=.8)
         for j in range(7): k = int((.06 + .125 * j) * n); spike(m, Q[k] + Y[k] * r[k], unit(Y[k] * .8 - T[k] * -.65), r[k] * 1.5, r[k] * .26, wt, BONE, 0, 7)
         d = unit(Q[-1] - Q[-3]); spike(m, Q[-1], unit(d + A3(0, 0, .25)), .42, .05, f"t{i}4", BONE, -.3, 8)
         if i % 2 == 0:  # Rings of gold on five of them.
@@ -223,7 +223,7 @@ def lower(m, rng, sb):
     for i in range(16): a = W2 * (i + .5) / 16; p, nn = snap(m.torso, [(1.5 * S(a), .15 - 1.4 * C(a), 1.90)], .05); ribbon(m, rng, p[0], (S(a), -C(a), 0), (CLOTH, CLOTH2, CLOTH)[i % 3], rng.uniform(.8, 1.5), rng.uniform(.30, .46), ["body", "spine"], .75)
     for i in range(9):  # Chains of the anchors it tore away.
         a = W2 * (i + .3) / 9; p, nn = snap(m.torso, [(1.5 * S(a), .15 - 1.4 * C(a), 2.0)], .04); o = p[0]; out = unit(nn[0] * (1, 1, 0))
-        for j in range(int(rng.integers(8, 15))): c = o - Z3 * .125 * j + out * (.30 * (1 - math.exp(-j * .25))); y = np.cross(out, Z3); e = y if j % 2 else out; m.t([c + e * C(q) * .050 + Z3 * S(q) * .092 for q in np.linspace(0, W2, 13)], .020, STEEL, wb, 6, wear=.9)
+        for j in range(int(rng.integers(8, 15))): c = o - Z3 * .125 * j + out * (.30 * (1 - math.exp(-j * .25))); y = np.cross(out, Z3); e = y if j % 2 else out; m.t([c + e * C(q) * .050 + Z3 * S(q) * .092 for q in np.linspace(0, W2, 10)], .020, STEEL, wb, 5, wear=.9)
 
 def world(m, i, o, R, w):
     """One of the nine worlds, around o, radius R."""

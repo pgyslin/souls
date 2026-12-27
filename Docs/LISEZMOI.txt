@@ -19,9 +19,9 @@ RÈGLES
 - Se reposer à une Ancre remplit les fioles, permet de monter de niveau et fait revenir les ennemis.
 - Un joueur mort revient quand le combat est fini. Si tout le groupe meurt, il repart de la dernière Ancre.
 - Les éclats perdus restent sur le lieu de la mort jusqu'à la mort suivante.
-- Six gardiens portent les sceaux : Vharn, Théodoric, la Matriarche, les Gisants, Osric et l'Écorché.
+- Neuf gardiens portent les sceaux : Vharn, Théodoric, Karkinos, la Matriarche, les Gisants, Osric, l'Écorché, Océanus et Aïon.
 - Un voile ferme l'arène de Vharn, de la Matriarche et d'Osric : la quête principale l'ouvre.
-- Les six sceaux et le fil de la Passeuse ouvrent la Gueule d'Ouroth.
+- Les neuf sceaux et le fil de la Passeuse ouvrent la Gueule d'Ouroth.
 - Les quêtes avancent pour tout le groupe, quel que soit le joueur qui frappe, ramasse ou parle.
 - L'entrée d'un boss se passe avec Espace ou A. À plusieurs, le combat commence quand tout le monde a passé.
 - La progression de la région appartient à l'hôte. Chacun garde ses personnages et leurs niveaux.

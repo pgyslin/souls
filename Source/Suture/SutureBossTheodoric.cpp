@@ -304,7 +304,7 @@ void USutureBossTheodoric::TickEntrance()
 const FBossShow* USutureBossTheodoric::GetShow() const
 {
 	// The eyes that light under the crown, the step that breaks the floor, the king from below with his sword up.
-	static const FBossShow Show{ "Theodoric", NAME_None, 2.38f, "Theodoric_Step", 1.1f, 0.5f, {
+	static const FBossShow Show{ "Theodoric", NAME_None, 0.44f, "Theodoric_Step", 1.1f, 0.5f, {
 		{ 0.36f, FVector(0.62f, -0.10f, 0.92f), FVector(0.48f, 0.02f, 0.93f), 34, 30, 0.93f, 0.93f },
 		{ 0.58f, FVector(1.05f, 0.40f, 0.10f), FVector(1.00f, 0.34f, 0.12f), 46, 44, 0.16f, 0.30f },
 		{ 1.f, FVector(1.55f, -0.45f, 0.14f), FVector(1.80f, -0.30f, 0.22f), 46, 52, 0.72f, 0.80f } } };

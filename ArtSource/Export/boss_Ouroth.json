@@ -1,0 +1,52 @@
+{
+ "SM_Ouroth_World0": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Ouroth_World1": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Ouroth_World2": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Ouroth_World3": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Ouroth_World4": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Ouroth_World5": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Ouroth_World6": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Ouroth_World7": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Ouroth_World8": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ },
+ "SM_Ouroth_Tower": {
+  "folder": "/Game/Meshes/World",
+  "nanite": false,
+  "collision": "none"
+ }
+}

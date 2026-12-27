@@ -8,6 +8,8 @@
 #include "SutureWorld.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PoseableMeshComponent.h"
@@ -18,11 +20,15 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/CommandLine.h"
 #include "Net/UnrealNetwork.h"
+#include "UnrealClient.h"
 
 namespace
 {
-	const FName AionSweep("Aion_1"), AionKey("Aion_2"), AionWings("Aion_3"), AionSnake("Aion_4"), AionDive("Aion_5"), AionDome("Aion_6"), AionCall("Aion_7"), AionRain("Aion_8");
+	bool AionStudio() { static const bool b = FParse::Param(FCommandLine::Get(), TEXT("SutureAionStudio")); return b; }
+	const FName AionSweep("Aion_1"), AionKey("Aion_2"), AionWings("Aion_3"), AionSnake("Aion_4"), AionDive("Aion_5"), AionDome("Aion_6"), AionCall("Aion_7"), AionRain("Aion_8"), AionCry("Aion_9"), AionBack("Aion_10"), AionTurn("Aion_11");
 	const FLinearColor AionGold(1.f, 0.62f, 0.16f), AionAmber(1.f, 0.40f, 0.07f), AionPale(1.f, 0.88f, 0.60f);
 
 	constexpr float EchoDelay = 2.3f, EchoGap = 0.85f, EchoScale = 0.55f, CallGap = 0.75f, LeapTime = 0.85f, SnakeFlight = 0.35f;
@@ -134,6 +140,7 @@ void USutureAionDress::Build(USkeletalMeshComponent* InBody, int32 WingCount, bo
 		Wings.Add(C);
 	}
 	if (bSnake) Snake = Make(TEXT("/Game/Meshes/Characters/SK_Aion_Snake.SK_Aion_Snake"), SnakeRef);
+	if (Snake && !Skin) for (int32 i : { 0, 1, 2, 3, SnakeRef.Num() - 2, SnakeRef.Num() - 1 }) UE_LOG(LogSuture, Display, TEXT("[AION] snake bone %d %s under %d at %s"), i, *Snake->GetSkinnedAsset()->GetRefSkeleton().GetBoneName(i).ToString(), Snake->GetSkinnedAsset()->GetRefSkeleton().GetParentIndex(i), *SnakeRef[i].GetLocation().ToCompactString());
 	// Way of the snake, in centimetres on the body at rest: X to its left, Y in front, Z up. The last eight points are the free neck.
 	auto Add = [&](const TCHAR* Bone, float X, float Y, float Z)
 	{
@@ -155,7 +162,17 @@ FAionWish USutureAionDress::For(FName Attack, float Elapsed, float Windup, const
 	FAionWish W;
 	const float T = Elapsed / FMath::Max(Windup, 0.01f), Since = Elapsed - Windup;
 	W.Rate = 6.f;
-	if (Attack == AionSweep) { W.Wings = T < 1.f ? WHalf : WDive; W.Rate = T < 1.f ? 5.f : 9.f; }
+	if (Attack == AionBack) { W.Wings = T < 1.f ? WDive : WHalf; W.Rate = 9.f; }
+	else if (Attack == AionTurn) { W.Wings = T < 0.85f ? WWrapped : Since < 0.6f ? WOpen : WHalf; W.Rate = T < 0.85f ? 5.f : 16.f; }
+	else if (Attack == AionCry)
+	{
+		// The wings close over the wound, then break open.
+		W.Wings = T < 0.85f ? WWrapped : Since < 0.9f ? WRaised : WOpen;
+		W.Rate = T < 0.85f ? 5.f : 15.f;
+		W.Flap = T < 0.85f ? 0.f : 5.f;
+		W.Jaw = T < 0.85f ? 4.f : 44.f;
+	}
+	else if (Attack == AionSweep) { W.Wings = T < 1.f ? WHalf : WDive; W.Rate = T < 1.f ? 5.f : 9.f; }
 	else if (Attack == AionKey) { W.Wings = T < 0.8f ? WRaised : WDive; W.Rate = T < 0.8f ? 5.f : 14.f; }
 	else if (Attack == AionWings)
 	{
@@ -283,11 +300,15 @@ void USutureAionDress::PoseSnake(const FAionWish& Wish)
 	const FReferenceSkeleton& Bones = Snake->GetSkinnedAsset()->GetRefSkeleton();
 	const int32 N = FMath::Min(SnakeRef.Num(), Snake->BoneSpaceTransforms.Num());
 	FTransform Skull;
-	for (int32 i = 1; i < N; ++i)
+	TArray<FTransform, TInlineAllocator<56>> Now_;
+	Now_.SetNum(N);
+	for (int32 i = 0; i < N; ++i)
 	{
 		const FName Name = Bones.GetBoneName(i);
+		const int32 Up = Bones.GetParentIndex(i);
 		FTransform T;
-		if (Name == "jaw")
+		if (Name != "jaw" && Name != "head" && Name.ToString()[0] != 'b') T = SnakeRef[i];
+		else if (Name == "jaw")
 		{
 			const FQuat Q = Skull.GetRotation() * FQuat(FVector(1, 0, 0), -FMath::DegreesToRadians(Jaw));
 			T = FTransform(Q * SnakeRef[i].GetRotation(), Skull.GetLocation() + Skull.GetRotation().RotateVector(SnakeRef[i].GetLocation() - FVector(0, 0, Whole)), SnakeRef[i].GetScale3D());
@@ -301,9 +322,9 @@ void USutureAionDress::PoseSnake(const FAionWish& Wish)
 			T = FTransform(Q * SnakeRef[i].GetRotation(), At, SnakeRef[i].GetScale3D());
 			if (Name == "head") Skull = FTransform(Q, At);
 		}
-		Snake->BoneSpaceTransforms[i] = T.GetRelativeTransform(SnakeRef[0]);
+		Now_[i] = T;
+		Snake->BoneSpaceTransforms[i] = Up == INDEX_NONE ? T : T.GetRelativeTransform(Now_[Up]);
 	}
-	Snake->BoneSpaceTransforms[0] = SnakeRef[0];
 	Snake->MarkRefreshTransformDirty();
 }
 
@@ -341,7 +362,7 @@ void ASutureAionEcho::BeginPlay()
 
 void ASutureAionEcho::EndPlay(const EEndPlayReason::Type Reason)
 {
-	UE_LOG(LogSuture, Display, TEXT("[ECHO] %s ends %s, living=%d"), AionSide(this), *Attack.ToString(), USutureBossAion::Living(this) - 1);
+	UE_LOG(LogSuture, Display, TEXT("[ECHO] %s ends %s, living=%d"), AionSide(this), *Attack.ToString(), USutureBossAion::Living(this));
 	Super::EndPlay(Reason);
 }
 
@@ -388,7 +409,7 @@ void ASutureAionEcho::Warn(const FSutureAttackRow& Row)
 	const FVector Floor = AionFloor(GetWorld(), Start);
 	const float Yaw = GetActorRotation().Yaw, Touch = Of ? Of->GetCapsuleComponent()->GetScaledCapsuleRadius() : 70.f;
 	if (Attack == AionKey) AionLane(this, Floor, Yaw, Row.Lunge + Row.Range + Touch, 105.f, 0.16f);
-	else if (Attack == AionSweep || Attack == AionWings) AionSector(this, Floor, Yaw, Row.Range + Touch, Row.Angle, 0.16f);
+	else if (Attack != AionSnake && Attack != AionDive) AionSector(this, Floor, Yaw, Row.Range + Touch, Row.Angle, 0.16f);
 	if (bMarked) return;
 	bMarked = true;
 	const bool bCircle = Attack == AionSnake || Attack == AionDive;
@@ -562,10 +583,10 @@ void ASutureAionDome::Tick(float Dt)
 		const float Left = Lasts - (Age - Warning);
 		if (Left > 0.1f) if (ASutureFxActor* Fx = ASutureFxActor::Make(this, GetActorLocation()))
 		{
-			Fx->Shape({ .Mesh = TEXT("/Game/FX/SM_Dome.SM_Dome"), .Turn = FRotator(0, 60, 0), .Size0 = FVector(Scale * 0.98f), .Size1 = FVector(Scale), .Ease = 0.2f, .Life = Left, .In = 0.05f, .Out = 0.93f, .Erode0 = 0.25f, .Erode1 = 0.45f, .Power = 1.1f, .Edge = 3.2f, .TileU = 6.f, .TileV = 2.f, .Scroll = 0.03f, .Color = AionGold, .Core = AionPale });
+			Fx->Shape({ .Mesh = TEXT("/Game/FX/SM_Dome.SM_Dome"), .Turn = FRotator(0, 60, 0), .Size0 = FVector(Scale * 0.98f), .Size1 = FVector(Scale), .Ease = 0.2f, .Life = Left, .In = 0.05f, .Out = 0.93f, .Erode0 = 0.25f, .Erode1 = 0.45f, .Power = 0.16f, .Edge = 3.2f, .TileU = 6.f, .TileV = 2.f, .Scroll = 0.03f, .Color = AionGold, .Core = AionPale });
 			// The seal: two cones of light, tip to tip.
 			for (int32 i = 0; i < 2; ++i) Fx->Shape({ .Mesh = TEXT("/Game/FX/SM_Cone.SM_Cone"), .At = FVector(0, 0, 125), .Rot = FRotator(i ? 90 : -90, 0, 0), .Turn = FRotator(0, 0, 360), .Size0 = FVector(0.75f), .Size1 = FVector(0.75f), .Ease = 1.f, .Life = Left, .In = 0.05f, .Out = 0.95f, .Erode1 = 0.1f, .Power = 5.f, .Edge = 1.2f, .Scroll = 0.5f, .Color = AionAmber, .Core = AionPale });
-			Fx->Glow(AionGold, 900.f, 700.f, Left);
+			Fx->Glow(AionGold, 40.f, 700.f, Left);
 			Shown.Add(Fx);
 		}
 	}
@@ -623,16 +644,15 @@ void USutureBossAion::EndPlay(const EEndPlayReason::Type Reason)
 void USutureBossAion::OnFight()
 {
 	NextDome = Clock(this) + 14.f;
+	bCry = false;
 	Stood = Boss()->GetActorLocation();
 }
 
 void USutureBossAion::OnPhase(int32 Phase)
 {
 	const FVector At = Boss()->GetActorLocation();
-	if (GetOwner()->HasAuthority()) { Notes.Reset(); NextDome = Clock(this) + 8.f; }
-	USutureFxLib::Sound(this, "Aion_Roar", At, 1.f, 0.92f);
-	USutureFxLib::Shake(this, At, 1.f, 2600.f);
-	USutureFxLib::Burst(this, ESutureFx::Shockwave, Ground(At) + FVector(0, 0, 10), AionGold, 700.f);
+	if (GetOwner()->HasAuthority()) { Clear(TEXT("phase")); NextDome = Clock(this) + 10.f; bCry = true; }
+	USutureFxLib::Sound(this, "Aion_Shatter", At, 1.f, 0.8f);
 }
 
 void USutureBossAion::Clear(const TCHAR* Why)
@@ -726,9 +746,18 @@ void USutureBossAion::OnStrike(const FSutureAttackRow& Row)
 		USutureFxLib::Emit(this, { .Frame = SutureSprite::Feather, .Count = 30, .At = At + F * 120.f, .Box = FVector(90, 90, 90), .Dir = F, .Cone = 70.f, .Speed0 = 500.f, .Speed1 = 1500.f, .Life0 = 0.5f, .Life1 = 1.2f, .Size0 = 22.f, .Size1 = 10.f, .Drag = 2.4f, .Spin = 260.f, .Color = AionGold });
 		USutureFxLib::Emit(this, { .Frame = SutureSprite::SmokeA, .Count = 22, .At = Ground(At) + F * 160.f, .Box = FVector(120, 120, 10), .Dir = F, .Cone = 80.f, .Speed0 = 400.f, .Speed1 = 1000.f, .Life0 = 0.5f, .Life1 = 1.f, .Size0 = 60.f, .Size1 = 150.f, .Drag = 2.f, .Alpha = 0.35f, .Color = FLinearColor(0.35f, 0.28f, 0.2f), .bSmoke = true });
 	}
+	if (Id == AionCry)
+	{
+		USutureFxLib::Sound(this, "Aion_Roar", At, 1.f, 0.9f);
+		USutureFxLib::Shake(this, At, 1.3f, 2600.f);
+		USutureFxLib::Burst(this, ESutureFx::Shockwave, Ground(At) + FVector(0, 0, 10), AionGold, 700.f);
+		USutureFxLib::Emit(this, { .Frame = SutureSprite::Feather, .Count = 60, .At = At + FVector(0, 0, 60), .Box = FVector(90, 90, 110), .Speed0 = 400.f, .Speed1 = 1500.f, .Up = 200.f, .Life0 = 1.2f, .Life1 = 2.6f, .Size0 = 20.f, .Size1 = 9.f, .Gravity = 60.f, .Drag = 2.6f, .Spin = 220.f, .Color = AionGold });
+	}
 	if (Id == AionSnake) USutureFxLib::Sound(this, "Aion_Strike", At, 1.f);
 	if (Id == AionDive) USutureFxLib::Shake(this, At, 1.f, 2000.f);
 	if (!B->HasAuthority()) return;
+	Repeats = Id == LastUsed ? Repeats + 1 : 1;
+	LastUsed = Id;
 	if (Id == AionDome)
 	{
 		const FVector Mid = Ground(Target() ? Target()->GetActorLocation() : At);
@@ -741,6 +770,13 @@ void USutureBossAion::OnStrike(const FSutureAttackRow& Row)
 	}
 	if (Id == AionCall) { Notes.Reset(); Coming.Reset(); Procession(); return; }
 	if (Id == AionRain) return;
+	if (Id == AionCry)
+	{
+		// The roar pushes everybody away, without a wound: the second half of the fight starts from afar.
+		for (ASutureCharacter* P : PlayersNear(At, 650.f)) P->LaunchCharacter((P->GetActorLocation() - At).GetSafeNormal2D() * 750.f + FVector(0, 0, 160), true, true);
+		return;
+	}
+	if (AionStudio()) return;
 	const FPast Past = { Id, Stood, float(B->GetActorRotation().Yaw), Id == AionSnake || Id == AionDive ? FVector(Aim) : FVector::ZeroVector };
 	++Written;
 	Notes.Add(Past);
@@ -761,6 +797,13 @@ void USutureBossAion::OnStrike(const FSutureAttackRow& Row)
 
 bool USutureBossAion::CanUse(FName Attack, const FSutureAttackRow& Row) const
 {
+	// Never three times the same blow, and the full turn only answers somebody who stays behind him.
+	if (Attack == LastUsed && Repeats >= 2) return false;
+	if (Attack == AionTurn)
+	{
+		const ASutureCharacter* T = Target();
+		return T && ((T->GetActorLocation() - Boss()->GetActorLocation()).GetSafeNormal2D() | Boss()->GetActorForwardVector()) < 0.05f;
+	}
 	if (Attack != AionDome && Attack != AionCall) return true;
 	for (TActorIterator<ASutureAionDome> It(GetWorld()); It; ++It) return false;
 	return Coming.IsEmpty() && Living(this) == 0 && (Attack == AionCall || Clock(this) >= NextDome);
@@ -778,7 +821,22 @@ void USutureBossAion::Judge()
 	}
 	const float T = Clock(this);
 	for (int32 i = Coming.Num() - 1; i >= 0; --i) if (T >= Coming[i].When) { const FPast P = Coming[i].Past; Coming.RemoveAt(i); Wake(P); }
+	const USutureData* Table = USutureData::Get(this);
+	if (bCry && Table->Attack(AionCry)) { bCry = false; B->StartAction(ESutureActionType::Attack, AionCry, B->GetActorRotation().Yaw); return; }
 	if (Act.Type != ESutureActionType::Attack || !Row) return;
+	// Chains: the sceptre comes back, and later the key follows with another delay. The player learns to wait for the end.
+	const bool bFirst = Act.Attack == AionSweep, bSecond = Act.Attack == AionBack && B->GetPhase() > 1;
+	if ((bFirst || bSecond) && Table->Attack(AionBack) && Act.Serial != Chained && B->GetActionElapsed() > Row->Windup + Row->Active + (bFirst ? 0.16f : 0.30f))
+	{
+		Chained = Act.Serial;
+		const ASutureCharacter* P = Target();
+		const FVector Way = P ? P->GetActorLocation() - B->GetActorLocation() : FVector::ZeroVector;
+		if (P && P->IsAlive() && !AionStudio() && Way.Size2D() < (bFirst ? 620.f : 1000.f) && FMath::FRand() < (bFirst ? (B->GetPhase() > 1 ? 0.75f : 0.55f) : 0.6f))
+		{
+			B->StartAction(ESutureActionType::Attack, bFirst ? AionBack : AionKey, Way.Rotation().Yaw);
+			return;
+		}
+	}
 	const float Left = Row->Windup - B->GetActionElapsed();
 	// The place that counts is the one before the lunge or the leap.
 	if (Left > (Act.Attack == AionDive ? LeapTime : 0.15f)) Stood = B->GetActorLocation();
@@ -807,11 +865,62 @@ void USutureBossAion::Entrance(float Elapsed, float Before)
 	}
 }
 
+void USutureBossAion::Studio(float Dt)
+{
+	ASutureEnemy* B = Boss();
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || B->GetLocalAction().Type == ESutureActionType::Taunt) return;
+	B->bPassive = true;
+	struct FTake { FName Id; ESutureActionType Type; };
+	static const FTake Takes[] = { { AionSweep, ESutureActionType::Attack }, { AionBack, ESutureActionType::Attack }, { AionKey, ESutureActionType::Attack }, { AionWings, ESutureActionType::Attack }, { AionSnake, ESutureActionType::Attack }, { AionDive, ESutureActionType::Attack },
+		{ AionDome, ESutureActionType::Attack }, { AionCall, ESutureActionType::Attack }, { AionRain, ESutureActionType::Attack }, { AionCry, ESutureActionType::Attack }, { AionTurn, ESutureActionType::Attack },
+		{ "Stagger", ESutureActionType::Stagger }, { "Broken", ESutureActionType::GuardBreak }, { "Front", ESutureActionType::None }, { "Side", ESutureActionType::None }, { "Death", ESutureActionType::Death } };
+	// Death is last and is taken once: nobody gets up again.
+	const int32 Count = UE_ARRAY_COUNT(Takes) * 2 - 1;
+	if (!StudioCamera)
+	{
+		StudioCamera = GetWorld()->SpawnActor<ACameraActor>();
+		StudioCamera->GetCameraComponent()->bConstrainAspectRatio = false;
+		StudioCamera->GetCameraComponent()->SetFieldOfView(42.f);
+	}
+	if (PC->GetViewTarget() != StudioCamera) PC->SetViewTarget(StudioCamera);
+	StudioTime += Dt;
+	const FTake* Take = StudioStep >= 0 && StudioStep < Count ? &Takes[StudioStep / 2] : nullptr;
+	const bool bAttack = Take && Take->Type == ESutureActionType::Attack, bMove = Take && Take->Type == ESutureActionType::None;
+	const FSutureAttackRow* A = bAttack ? USutureData::Get(this)->Attack(Take->Id) : nullptr;
+	const float Wind = A ? A->Windup : 0.f, Rec = A ? A->Recovery : 0.f, Rest = 0.9f;
+	const float End = !Take ? 0.f : A ? Wind + A->Active + Rec : Take->Type == ESutureActionType::Death ? 3.4f : Take->Type == ESutureActionType::Stagger ? 0.8f : 1.8f;
+	if (!Take || (bAttack && !A) || StudioTime > Rest + End + 0.5f)
+	{
+		StudioTime = 0.f;
+		StudioShot = 0;
+		if (++StudioStep >= Count) { UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, true); return; }
+		B->Health = B->MaxHealth;
+		B->ClearAction();
+		Clear(TEXT("studio"));
+		if (const ASutureArena* Ar = Arena()) B->SetActorLocationAndRotation(FVector(Ar->GetActorLocation().X, Ar->GetActorLocation().Y, B->GetActorLocation().Z), FRotator::ZeroRotator, false, nullptr, ETeleportType::TeleportPhysics);
+		// The player is the aim of the snake and of the dive: frozen, unseen, six metres in front.
+		if (ASutureCharacter* P = Cast<ASutureCharacter>(PC->GetPawn())) { P->SetActorHiddenInGame(true); P->CustomTimeDilation = 0.f; P->Health = P->MaxHealth; P->SetActorLocation(B->GetActorLocation() + FVector(600, 0, 0), false, nullptr, ETeleportType::TeleportPhysics); }
+		return;
+	}
+	if (StudioTime >= Rest && StudioTime - Dt < Rest && !bMove) B->StartAction(Take->Type, A ? Take->Id : FName(NAME_None), Take->Type == ESutureActionType::Stagger ? 180.f : 0.f);
+	if (bMove) B->AddMovementInput(Take->Id == "Front" ? FVector::ForwardVector : FVector::RightVector, 1.f);
+	const float H = B->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector Mid = B->GetActorLocation() + FVector(0, 0, H * 0.25f), Eye = B->GetActorLocation() + FRotator(0, StudioStep % 2 ? 20.f : 90.f, 0).Vector() * H * 6.8f + FVector(0, 0, H * (StudioStep % 2 ? 0.75f : 0.35f));
+	StudioCamera->SetActorLocationAndRotation(Eye, (Mid - Eye).Rotation());
+	const float When[8] = { A ? Wind * 0.35f : End * 0.05f, A ? Wind * 0.7f : End * 0.18f, A ? Wind * 0.92f : End * 0.31f, A ? Wind + 0.04f : End * 0.44f, A ? Wind + 0.16f : End * 0.57f, A ? Wind + A->Active + Rec * 0.35f : End * 0.70f, A ? End - Rec * 0.3f : End * 0.83f, End - 0.03f };
+	if (StudioShot < 8 && StudioTime - Rest >= When[StudioShot])
+	{
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/aion_%s_%d_%d.png"), *Take->Id.ToString(), StudioStep % 2, StudioShot), false, false);
+		++StudioShot;
+	}
+}
+
 void USutureBossAion::OnTick(float Dt)
 {
 	ASutureEnemy* B = Boss();
 	if (!B) return;
-	if (B->HasAuthority() && !B->bDormant) Judge();
+	if (B->HasAuthority() && !B->bDormant) { Judge(); if (AionStudio()) Studio(Dt); }
 	if (!Parts) return;
 	const FSutureAction& Act = B->GetLocalAction();
 	const float Elapsed = B->GetActionElapsed();
@@ -828,9 +937,12 @@ void USutureBossAion::OnTick(float Dt)
 	}
 	FAionWish W;
 	W.Wings = B->GetPhase() > 1 ? WHalf : WRest;
-	float Fire = 60.f;
+	float Fire = 12.f;
+	// He does not walk: the wings carry him.
+	const float Going = B->GetVelocity().Size2D();
+	if (Going > 60.f && !B->IsBusy()) { W.Wings = Going > 300.f ? WOpen : WHalf; W.Flap = Going > 300.f ? 15.f : 7.f; W.Rate = 4.f; }
 	if (B->bDormant) { W.Wings = WWrapped; W.Life = 0.f; W.Rate = 50.f; Fire = 0.f; }
-	else if (!B->IsAlive()) { W.Wings = WWrapped; W.Rate = 1.6f; W.Life = 0.15f; W.Flap = 0.f; Fire = 0.f; }
+	else if (!B->IsAlive()) { DeadFor += Dt; W.Wings = DeadFor < 1.3f ? WDive : WWrapped; W.Rate = DeadFor < 1.3f ? 6.f : 1.8f; W.Life = 0.15f; W.Flap = 0.f; Fire = 0.f; }
 	else if (Act.Type == ESutureActionType::Taunt)
 	{
 		Entrance(Elapsed, Last);
@@ -838,13 +950,13 @@ void USutureBossAion::OnTick(float Dt)
 		W.Rate = Elapsed < 4.6f ? 2.6f : 2.f;
 		W.Life = FMath::SmoothStep(0.2f, 0.9f, Elapsed);
 		W.Jaw = Elapsed > 0.5f && Elapsed < 1.6f ? 34.f : 4.f;
-		Fire = Elapsed < 1.8f ? 0.f : Elapsed > 3.4f && Elapsed < 4.7f ? 420.f : 90.f;
+		Fire = Elapsed < 1.8f ? 0.f : Elapsed > 3.4f && Elapsed < 4.7f ? 90.f : 20.f;
 	}
-	else if (Act.Type == ESutureActionType::GuardBreak || Act.Type == ESutureActionType::Stagger) { W.Wings = WDive; W.Rate = 7.f; Fire = 15.f; }
+	else if (Act.Type == ESutureActionType::GuardBreak || Act.Type == ESutureActionType::Stagger) { W.Wings = WDive; W.Rate = 7.f; Fire = 4.f; }
 	else if (Act.Type == ESutureActionType::Attack && Row)
 	{
 		W = USutureAionDress::For(Act.Attack, Elapsed, Row->Windup, Aim);
-		Fire = Elapsed < Row->Windup ? 200.f : 90.f;
+		Fire = Elapsed < Row->Windup ? 38.f : 18.f;
 		// The wings leave little place to guess: the reach of the beat is drawn while they rise.
 		if (Act.Attack == AionWings && Elapsed < Row->Windup && Elapsed > NextDust) { NextDust = Elapsed + 0.1f; AionSector(this, Ground(B->GetActorLocation()) + FVector(0, 0, 9), B->GetActorRotation().Yaw, Row->Range + B->GetCapsuleComponent()->GetScaledCapsuleRadius(), Row->Angle, 0.15f); }
 	}

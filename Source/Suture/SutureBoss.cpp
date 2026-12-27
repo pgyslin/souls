@@ -25,7 +25,18 @@ UClass* USutureBossLogic::Find(const FString& Name)
 }
 
 ASutureEnemy* USutureBossLogic::Boss() const { return Cast<ASutureEnemy>(GetOwner()); }
-ASutureArena* USutureBossLogic::Arena() const { return GetOwner() ? Cast<ASutureArena>(GetOwner()->GetOwner()) : nullptr; }
+ASutureArena* USutureBossLogic::Arena() const
+{
+	// The owner of a boss is its AI controller once it is possessed, so the arena is found by its place.
+	if (ArenaSeen.IsValid() || !GetOwner() || !GetWorld()) return ArenaSeen.Get();
+	float Best = MAX_flt;
+	for (TActorIterator<ASutureArena> It(GetWorld()); It; ++It)
+	{
+		const float D = FVector::Dist2D(It->GetActorLocation(), GetOwner()->GetActorLocation());
+		if (D < It->Radius + 600.f && D < Best) { Best = D; ArenaSeen = *It; }
+	}
+	return ArenaSeen.Get();
+}
 ASutureCharacter* USutureBossLogic::Target() const { return Boss() ? Boss()->GetTarget() : nullptr; }
 
 TArray<ASutureCharacter*> USutureBossLogic::PlayersNear(const FVector& At, float Radius) const

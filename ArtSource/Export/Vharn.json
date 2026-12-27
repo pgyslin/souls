@@ -1,0 +1,12 @@
+{
+ "SM_Vharn_Anchor": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ },
+ "SM_Vharn_Link": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": false,
+  "collision": "none"
+ }
+}

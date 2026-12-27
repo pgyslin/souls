@@ -1,0 +1,13 @@
+# Slots of Ouroth and of his loose pieces: MI_Ouroth_<Kind>. Pale stretched skin that burns to black at the hands, gold, and the fire of the chest.
+LOOKS["Ouroth"] = dict(
+    Skin=dict(tex="LeatherCracked", Tint=(.165, .140, .105), WearColor=(.40, .33, .25), Tiling=2.0, Rough=1., RoughAdd=.12, Contrast=.75, Bump=1.5, Stain=.35, Wear=.8, Scratch=.3, Dirt=1.3, DirtColor=(.022, .011, .010), Specular=.28),
+    Horn=dict(tex="LeatherCracked", Tint=(.022, .018, .022), WearColor=(.16, .13, .12), Tiling=3, Rough=.45, Contrast=.8, Bump=.9, Stain=.4, Wear=1.1, Scratch=.6, Dirt=.8, DirtColor=(.01, .008, .01), Specular=.8),
+    Bone=dict(tex="LeatherCracked", Tint=(.42, .345, .235), WearColor=(.70, .62, .48), Tiling=2.6, Rough=.72, Contrast=.8, Bump=.9, Stain=.7, Wear=1.1, Dirt=1.5, DirtColor=(.055, .030, .018)),
+    Gold=mix(GOLD, TrimOn=0, Tint=(.86, .52, .15), Rough=.62, Dirt=.8, Wear=1.1),
+    Flesh=dict(tex="LeatherSmooth", Tint=(.20, .020, .024), WearColor=(.46, .11, .09), Tiling=1.8, Rough=.30, Contrast=.7, Bump=1.2, Stain=.6, Wear=.9, Dirt=1.2, DirtColor=(.04, .006, .010), Specular=.9),
+    Tent=dict(tex="LeatherSmooth", Tint=(.030, .020, .034), WearColor=(.17, .10, .13), Tiling=1.6, Rough=.36, Contrast=.8, Bump=1.4, Stain=.6, Wear=1.1, Dirt=1.0, DirtColor=(.012, .006, .012), Specular=.9),
+    Stone=dict(tex="GisantStone", Tint=(.20, .185, .165), WearColor=(.40, .37, .33), Tiling=1.5, Rough=1., Contrast=1., Bump=1.4, Stain=.7, Wear=1., Dirt=1.3, DirtColor=(.030, .020, .016)),
+    Steel=mix(STEEL, tex="Iron", Tint=(.12, .11, .11), WearColor=(.42, .38, .34), Stain=.8, Dirt=1.4, DirtColor=(.05, .025, .012)),
+    Cloth=mix(CLOTH, tex="Linen", Tint=(.030, .022, .026), WearColor=(.10, .075, .07), Tiling=3, Sway=9, Dirt=1.1), Cloth2=mix(CLOTH, tex="Linen", Tint=(.26, .20, .14), WearColor=(.38, .32, .25), Tiling=3, Sway=9, Stain=.9, Dirt=1.4),
+    Black=dict(tex="LeatherSmooth", Tint=(.003, .003, .004), WearColor=(.01, .01, .01), Tiling=1, Rough=1.), Sea=dict(tex="LeatherSmooth", Tint=(.008, .075, .13), WearColor=(.12, .42, .50), Tiling=2, Rough=.16, Contrast=.5, Bump=.8, Wear=1.2, Specular=1.), Moss=dict(tex="LeatherScale", Tint=(.030, .055, .014), WearColor=(.12, .18, .05), Tiling=4, Rough=1., Bump=1.4, Wear=.8, Dirt=.8, DirtColor=(.02, .015, .008)),
+    GlowCore=dict(glow=(1., .50, .16), power=3.), GlowWhite=dict(glow=(.66, .84, 1.), power=3.2), GlowEmber=dict(glow=(1., .27, .04), power=3.), GlowArc=dict(glow=(.16, .5, 1.), power=3.), GlowTime=dict(glow=(.12, 1., .7), power=2.6), GlowVoid=dict(glow=(.5, .14, 1.), power=3.), GlowBlood=dict(glow=(1., .05, .03), power=3.), GlowLeaf=dict(glow=(.35, 1., .12), power=3.5))

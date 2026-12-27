@@ -10,7 +10,7 @@ k = put(unreal.SkyLight, (0, 0, 1000)); k.light_component.set_mobility(unreal.Co
 f = put(unreal.StaticMeshActor, (0, 0, -50)); f.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube")); f.set_actor_scale3d(V(120, 120, 1)); f.static_mesh_component.set_material(0, unreal.load_asset("/Game/Materials/MI_StoneDark"))
 def anim(n): p = f"/Game/Anims/{n}"; return unreal.load_asset(p) if L.does_asset_exist(p) else None
 IDLE = unreal.load_asset("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle"); cams = []
-W = dict(Chevalier="Longsword", Guerrier="Greatsword", Voleur="Dagger", Pisteur="Bow", Sorcier="Staff", Clerc="Mace", Gunslinger="Revolver", TisseFaille="RiftBlade", ForgeAme="Gauntlet", Moissonneur="Scythe", Chronarque="ClockBlade", Husk="RustSword", Soldat="Longsword", Brute="Maul", Vharn="Anchorblade", Osric="KingMaul")
+W = dict(Chevalier="Longsword", Guerrier="Greatsword", Voleur="Dagger", Pisteur="Bow", Sorcier="Staff", Clerc="Mace", Gunslinger="Revolver", TisseFaille="RiftBlade", ForgeAme="Gauntlet", Moissonneur="Scythe", Chronarque="ClockBlade", Husk="RustSword", Soldat="Longsword", Brute="Maul", Vharn="Vharn_Anchor", Osric="KingMaul")
 def prop(n, at, yaw, a, w=None, scale=1):
     p = put(unreal.SutureProp, at, yaw); p.mesh.set_skeletal_mesh_asset(unreal.load_asset(f"/Game/Meshes/Characters/SK_{n}")); p.anim = a; p.set_actor_scale3d(V(scale, scale, scale))
     if w: p.weapon.set_static_mesh(unreal.load_asset(f"/Game/Meshes/Weapons/SM_{w}"))

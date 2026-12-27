@@ -15,7 +15,7 @@ def idle():
     q = [(0, {}), (.10, dict(s=(0, -1.5, 0), L=(0, 0, 1))), (.20, dict(h=(4, 2, 0), s=(0, .5, 0))), (.27, dict(h=(38, 5, 0), s=(3, 1, -1))), (.36, dict(h=(40, 7, 0), s=(3, 0, -1), L=(3, 6, 10))), (.45, dict(h=(36, 6, 0), L=(8, 8, 26), s=(2, -1, -2))), (.52, dict(h=(6, 10, 0), L=(9, 7, 29), s=(0, 1, 0))),
         (.57, dict(h=(-4, 12, 0), L=(2, 2, 6), s=(-1, 3, 1))), (.66, dict(s=(-5, 5, 6), p=(2, 0, -2.2), h=(-6, 6, 0), R=(2, 0, -3))), (.76, dict(s=(-3, 3, 4), p=(1, 0, -1.6))), (.86, dict(s=(0, -3, 0), h=(0, -4, 0), p=(0, 0, .6))), (1, {})]
     return Clip([(t, add(STAND, **d)) for t, d in q], 7.6, True, base=STAND, fingers=("fist", "open"))
-def gait(T, stride, duty, lift, limp, lean, n=16, run=False):
+def gait(T, stride, duty, lift, limp, lean, n=16, run=False, way=(0, 1)):
     """A walk where the left leg obeys late and the mace is dragged. stride in cm for one whole cycle, duty the share of the cycle a foot stands."""
     ks = []
     def foot(f, side):
@@ -25,14 +25,14 @@ def gait(T, stride, duty, lift, limp, lean, n=16, run=False):
     for i in range(n + 1):
         t = i / n; yr, zr, hr = foot(t, 1); yl, zl, hl = foot(t + .5 - limp, -1); w = 2 * np.pi * t; sway = np.sin(w + .6)
         ks.append((t, add(STAND, p=(3.2 * sway, 6 if run else 1, -4 - 2.4 * np.cos(2 * w + .5) - (4 if run else 0) + 1.6 * np.cos(w)), pr=(-10 * np.cos(w), lean * .4, 3 * sway), s=(9 * np.cos(w - .5), lean + 2.5 * np.cos(2 * w), -4 * sway), h=(6 * np.sin(w * 1. + 2.2) + 4, -lean * .7, 0), R=(1.5 * sway, 2.5 * np.cos(w), 1.5 * np.cos(2 * w)), L=(-2 * sway, 9 * np.cos(w + np.pi), 4 * np.sin(2 * w)))
-            | dict(fr=(12, yr, zr, 16, hr), fl=(-11, yl, zl * .55 if not run else zl, -12, hl * (.6 if not run else 1)))))
+            | dict(fr=(12 + way[0] * yr, way[1] * yr, zr, 16, hr * max(0, way[1])), fl=(-11 + way[0] * yl, way[1] * yl, zl * .55 if not run else zl, -12, hl * (.6 if not run else 1) * max(0, way[1])))))
     return Clip(ks, T, True, base=STAND, fingers=("fist", "open"))
 def smooth_(x, a, b, inv=False): q = np.clip((x - a) / (b - a), 0, 1); q = q * q * (3 - 2 * q); return 1 - q if inv else q
 OVER = dict(er=(.8, .3, -.3), el=(-.8, .4, -.2))
 STRIDE = dict(fr=(17, -30, 0, 32, 16), fl=(-13, 36, 0, -6, 0))
 KNEES = dict(p=(2, -4, -49), pr=(4, 10, 0), s=(0, 22, 0), h=(0, 22, 0), fr=(15, -40, 2, 12, 62), fl=(-15, 27, 0, -10, 0))
 C = {
- "Idle_Osric": idle(), "Osric_Walk": gait(1.50, 157, .62, 9, .06, 4), "Osric_Run": gait(.92, 267, .42, 17, .03, 13, run=True),
+ "Idle_Osric": idle(), "Osric_Walk": gait(1.50, 157, .62, 9, .06, 4), "Osric_WalkB": gait(1.30, 136, .62, 8, .06, 2, way=(0, -1)), "Osric_WalkL": gait(.85, 89, .62, 7, .05, 4, way=(-1, 0)), "Osric_WalkR": gait(.85, 89, .62, 7, .05, 4, way=(1, 0)), "Osric_Run": gait(.92, 267, .42, 17, .03, 13, run=True),
  # The first king judges: the body turns away, the head already looks at the guilty one, the left hand catches the shaft late.
  "Osric_Sweep": Clip([(0, {}), (.10, dict(h=(-30, -4, 0), s=(8, 10, 2))), (.24, dict(p=(4, -7, -11), pr=(28, 3, 0), s=(44, 6, -6), h=(-34, 0, 0), R=(38, -14, -16), RB=(.62, -.75, -.22), RE=(.55, .55, .62), L=(-20, 32, -8), er=(.9, -.6, .1), **FEET)), (.33, dict(p=(4, -8, -12), pr=(30, 3, 0), s=(48, 6, -7), R=(39, -13, -8), RB=(.72, -.68, .1), RE=(.4, .7, .5), L=(-2, 32, -10))), (.39, dict(p=(2, 0, -13), pr=(14, 7, 0), s=(26, 8, -2), h=(-16, 2, 0), R=(38, 22, -8), RB=(.98, .1, .12), RE=(-.1, .98, 0), two=.9, L=(20, 26, -14))),
     (.45, dict(p=(-1, 11, -16), pr=(-8, 9, 0), s=(-12, 13, 2), h=(4, 4, 0), R=(6, 48, -16), RB=(.12, .99, -.05), RE=(-1, .1, -.1), two=1, **STRIDE)), (.53, dict(p=(-3, 13, -17), pr=(-22, 9, 0), s=(-38, 13, 4), R=(-30, 28, -20), RB=(-.95, .25, -.18), RE=(-.35, -.9, -.1))), (.66, dict(p=(-3, 11, -16), pr=(-24, 8, 0), s=(-44, 12, 5), h=(26, 6, 0), RB=(-.85, -.42, -.3), RE=(.4, -.85, -.1), two=.8)), (.82, dict(p=(-1, 4, -11), pr=(-6, 5, 0), s=(-14, 12, 4), h=(20, 4, 0), R=(12, 26, -40), RB=(.1, .5, -.86), RE=(.6, .6, .4), two=0, L=(-30, 16, -30))), end()], 1.3, **B2),
@@ -81,5 +81,5 @@ if __name__ == "__main__":
     if "--view" in sys.argv:
         CLIPS.update(C); T = (0, .12, .22, .3, .38, .45, .53, .66, .84); N = [n for n in C if n not in ("Idle_Osric", "Osric_Walk", "Osric_Run", "Intro_Osric2", "Osric_Death")]
         for i in range(0, len(N), 6): preview(N[i:i + 6], T, f"Saved/Agents/Osric/work/an{i // 6}.png")
-        preview(["Osric_Walk", "Osric_Run"], np.linspace(0, 1, 9)[:-1].round(2), "Saved/Agents/Osric/work/an_walk.png"); preview(["Intro_Osric2", "Osric_Death", "Idle_Osric"], (0, .1, .2, .27, .36, .45, .55, .61, .75, .85, 1), "Saved/Agents/Osric/work/an_intro.png")
+        preview(["Osric_Walk", "Osric_Run", "Osric_WalkL", "Osric_WalkB"], np.linspace(0, 1, 9)[:-1].round(2), "Saved/Agents/Osric/work/an_walk.png"); preview(["Intro_Osric2", "Osric_Death", "Idle_Osric"], (0, .1, .2, .27, .36, .45, .55, .61, .75, .85, 1), "Saved/Agents/Osric/work/an_intro.png")
     else: bake_set("Osric", C)

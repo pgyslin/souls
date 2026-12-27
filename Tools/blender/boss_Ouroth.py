@@ -2,7 +2,8 @@
 Usage: boss_Ouroth.py [--view] [--close] [--draft] [--nomodel] [--noanim] [--anim=Part] [--poses]"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from boss_Ouroth_body import *
-import time
+import time, creatures
+EX = OUT + "export/"; os.makedirs(EX, exist_ok=True)  # Looked at here first, copied to ArtSource/Export when the whole set is ready.
 COLO = {SKIN: (.50, .44, .40, 0, .5), CHAR: (.035, .028, .035, 0, .4), BONE: (.52, .45, .33, 0, .6), GOLD: (.80, .50, .16, 1, .3), FLESH: (.22, .025, .03, 0, .25), TENT: (.060, .035, .060, 0, .35), STONE: (.22, .21, .20, 0, .85), STEEL: (.12, .11, .11, .8, .6), CLOTH: (.13, .012, .016, 0, .9), CLOTH2: (.34, .29, .21, 0, .9), BLACK: (.004, .004, .005, 0, .9), "Ouroth_Sea": (.01, .07, .12, 0, .1), "Ouroth_Moss": (.05, .075, .02, 0, .9)}
 GCOL = dict(Core=(1., .62, .25), White=(.75, .88, 1.), Ember=(1., .30, .05), Arc=(.25, .6, 1.), Time=(.2, 1., .75), Void=(.55, .2, 1.), Blood=(1., .06, .04), Leaf=(.5, 1., .2))
 def finish(m, ob):
@@ -12,6 +13,21 @@ def finish(m, ob):
     tone = (m.W.argmax(1) * .377 + .2) % 1 * .35 + .3
     for k in ("Trim", "Emblem"): me.uv_layers.new(name=k)
     me.uv_layers.new(name="Info").data.foreach_set("uv", np.stack([dark, tone], 1)[L].astype(np.float32).ravel()); me.uv_layers[0].active = True; me.uv_layers[0].active_render = True
+def clean(m):
+    """The pressed faces lie close to the skin: the rays that look for dark corners would blacken them."""
+    for i in m.info: m.c[i][:, 1] = 1 - (1 - m.c[i][:, 1]) * .45  # Large soft skin: strong shadows there would turn into patches of dirt.
+    for i, dk in m.clean: m.c[i][:, 1] = np.maximum(m.c[i][:, 1], .85 * (1 - dk))
+def statics():
+    """The nine worlds as loose pieces (radius half a metre), and a tower that falls point first."""
+    meta = {}
+    def one(name, go):
+        m = Beast({"root": (None, (0, 0, 0), (0, 0, 1))}); m.info = {}; go(m); m.occlude(6, .3); o = m.build(name, 45); finish(m, o); export_static(o, f"{EX}{name}.fbx"); meta[name] = dict(folder="/Game/Meshes/World", nanite=False, collision="none"); print("@@", name, o["tris"], flush=True); bpy.data.objects.remove(o)
+    for i in range(9): one(f"SM_Ouroth_World{i}", lambda m, i=i: world(m, i, A3(0, 0, 0), .5, "root"))
+    def tower(m):
+        r = .55; F = np.diag([1., -1., -1.]); o = A3(0, 0, 3.2); m.lathe([(r * 1.2, -.9), (r * 1.1, -.2), (r, 0), (r * .97, 1.5), (r * 1.3, 1.7), (r * 1.3, 2.05), (r * .8, 2.3), (r * .32, 3.0), (.01, 3.6)], STONE, "root", 18, o, F, wear=.8)
+        for j in range(10): a = W2 * j / 10; q = np.stack([A3(-S(a), C(a), 0), A3(C(a), S(a), 0), Z3]); m.box(A3(C(a) * r * 1.3, S(a) * r * 1.3, 1.35), (.20, .16, .22), STONE, "root", frame=q, bevel=.2); m.box(A3(C(a) * r, S(a) * r, 2.0 + .7 * (j % 3) / 2), (.10, .08, .28), G["Ember"], "root", frame=q, bevel=.3, glow=1.)
+        rng = np.random.default_rng(3); [m.box(A3(*(rng.normal(size=2) * .35), 4.0 + rng.random() * .35), (.3, .25, .22), STONE, "root", frame=np.array(Euler(rng.random(3) * 3).to_matrix()), bevel=.3) for _ in range(12)]
+    one("SM_Ouroth_Tower", tower); json.dump(meta, open(f"{EX}boss_Ouroth.json", "w"), indent=1)
 def look_at():
     """Simple colours for the pictures of Blender."""
     for m in bpy.data.materials:
@@ -23,9 +39,13 @@ def shot(ob, name, size, views, c, span):
     preview([ob], OUT + name, size, views, c, span, COLK)
     for m, n in zip(glow, names): m.name = n
 if __name__ == "__main__":
-    a = sys.argv[sys.argv.index("--") + 1:]; t0 = time.time(); clear(); m, bones = model(); print(f"@@ parts done {time.time() - t0:.0f}s", flush=True)
-    m.occlude(5 if QUICK else 8, .55); ob = m.build("SK_Ouroth", 50); arm = make_armature(bones); finish(m, ob); m.skin(ob, arm); V = np.concatenate(m.v); print(f"@@ tris {ob['tris']} bones {len(bones)} box {V.min(0).round(2)} {V.max(0).round(2)} {time.time() - t0:.0f}s", flush=True)
-    if "--nomodel" not in a: export_skeletal(ob, arm, f"{EXP}SK_Ouroth.fbx")
+    a = sys.argv[sys.argv.index("--") + 1:]; t0 = time.time(); clear()
+    if "--statics" in a: statics(); clear()
+    if "--clips" in a:  # Clips on the model saved before.
+        bpy.ops.wm.open_mainfile(filepath=OUT + "ouroth.blend"); from boss_Ouroth_anims import clips; clips(bones_(), a, EX); print(f"@@ clips {time.time() - t0:.0f}s", flush=True); sys.exit(0)
+    m, bones = model(); print(f"@@ parts done {time.time() - t0:.0f}s", flush=True)
+    m.occlude(5 if QUICK else 8, .55); clean(m); ob = m.build("SK_Ouroth", 50); arm = make_armature(bones); finish(m, ob); m.skin(ob, arm); V = np.concatenate(m.v); print(f"@@ tris {ob['tris']} bones {len(bones)} box {V.min(0).round(2)} {V.max(0).round(2)} {time.time() - t0:.0f}s", flush=True)
+    if "--nomodel" not in a: export_skeletal(ob, arm, f"{EX}SK_Ouroth.fbx")
     if "--save" in a: bpy.ops.wm.save_as_mainfile(filepath=OUT + "ouroth.blend")
     if "--view" in a: shot(ob, "body.png", (2000, 1500), ((-25, 5), (155, 10)), (0, -.3, 4.1), 9.6)
     if "--close" in a:
