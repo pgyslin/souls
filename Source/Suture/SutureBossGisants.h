@@ -57,6 +57,8 @@ public:
 	virtual bool EndsFight() const override;
 	virtual const FBossShow* GetShow() const override;
 
+	/** The arena where they fight, null in a picture gallery. */
+	class ASutureArena* Lair() const;
 	bool IsQueen() const;
 
 private:
@@ -70,6 +72,12 @@ private:
 	void Circle(const FVector& At, FName Attack, float Delay) const;
 	void ServerTick(float Dt);
 	void ShowTick(float Dt);
+	/** Tests: -SutureGisantsSheet films every attack of both from the side, eight pictures each, then quits. */
+	bool SheetTick(float Dt);
+	/** Server: blows of the king that answer each other, and the thread of light. */
+	void ChainTick();
+	void BondTick();
+	void BondEnds(FVector& A, FVector& B) const;
 	float Clock() const { return GetWorld()->GetTimeSeconds(); }
 
 	UPROPERTY(Replicated) TObjectPtr<ASutureEnemy> Mate;
@@ -87,5 +95,13 @@ private:
 	float RetreatAgain = 0.f;
 	float FlowUntil = -1.f;
 	float NextMote = 0.f;
+	/** Until when a thread of light joins the two bodies. */
+	float BondUntil = -1.f;
+	TMap<TWeakObjectPtr<ASutureCharacter>, float> BondBurnt;
+	/** Server: the last attack, how many times in a row it came, and whether the next blow follows without a pause. */
+	FName LastAttack;
+	int32 Repeats = 0;
+	bool bWasAttacking = false;
+	bool bLink = false;
 	TArray<FLater> Laters;
 };

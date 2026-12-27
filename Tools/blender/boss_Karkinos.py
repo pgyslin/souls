@@ -135,7 +135,7 @@ def model():
     Q["body"] = sub(~isl); Q["lid"] = sub(isl); T["lid"] = bmap
     for n, (v, f) in Q.items():
         if not len(f): print("@@ EMPTY", n); continue
-        if n[:3] in ("fin", "fix"): continue  # The thin fingers of the scan give way to modelled jaws.
+        if n[:3] in ("fin", "fix") or n[0] == "c" and n[1].isdigit(): continue  # The thin fingers of the scan give way to modelled jaws.
         bone = n.replace("fix", "hand"); h, N0 = curvature(v, f); P = T[n](v); h2, N = curvature(P, f); leg = n[0] in "abc" and n[1].isdigit()
         if leg: q = P * 7.3; P = P + N * ((.020 * np.sin(q[:, 0] + 1.3 * np.sin(q[:, 2] * 1.7)) * np.sin(q[:, 1] * 1.4 + q[:, 2]) + .012 * np.sin(q[:, 0] * 3.1 + q[:, 2] * 2.6)))[:, None]
         dk = np.clip(N[:, 2] * -.6 + .1, 0, .5)
@@ -153,11 +153,16 @@ def model():
             a, b = b, g(f"c{i}_{n}", 1); u = unit(b - a); o = unit(A3(FEET[2 * i + (n == "r")][3][0], FEET[2 * i + (n == "r")][3][1], .5)); o = unit(o - u * o.dot(u))
             for q in range(3): spike(m, a + u * (.30 + .30 * q) + o * .13, o + u * .35, .25 - .03 * q, .05, f"b{i}_{n}")
             # Armour: a flared cuff with teeth over each joint, and a long bare claw as a foot.
-            for bone, p0, p1, r in ((f"a{i}_{n}", *g(f"a{i}_{n}", 1, 2), .25), (f"b{i}_{n}", *g(f"b{i}_{n}", 1, 2), .19)):
+            for bone, p0, p1, r in ((f"a{i}_{n}", g(f"a{i}_{n}", 1), g(f"a{i}_{n}", 2), .25), (f"b{i}_{n}", g(f"b{i}_{n}", 1), g(f"b{i}_{n}", 2), .19)):
                 v = unit(p1 - p0); h = np.linalg.norm(p1 - p0); m.t([p0 + v * (h * e) for e in (.62, .70, .80, .89, .95, .93)], np.array([.62, .92, .98, 1.12, 1.24, .95]) * r, SHELL, bone, 16)
                 x = unit(np.cross(v, (.3, .2, 1))); y = np.cross(v, x)
                 for e in np.arange(6) * W2 / 6: d = x * C(e) + y * S(e); spike(m, p0 + v * h * .92 + d * r * 1.08, d * .8 + v, .17 * r / .25, .042, bone, SPINE, .1, 6)
-            p0, p1 = g(f"c{i}_{n}", 1, 2); v = unit(p1 - p0); h = np.linalg.norm(p1 - p0); m.t([p0 + v * h * e - o * .05 * S(PI * e) for e in (.42, .50, .62, .74, .86, .95, 1.02)], [.118, .150, .138, .112, .078, .042, .004], SPINE, f"c{i}_{n}", 12, wear=.9)
+            p0, p1 = g(f"c{i}_{n}", 1), g(f"c{i}_{n}", 2); v = unit(p1 - p0); h = np.linalg.norm(p1 - p0); arc = lambda e: p0 + v * h * e + o * .10 * S(PI * min(e, 1.)); bone = f"c{i}_{n}"
+            m.t([arc(e) for e in (.02, .10, .20, .30, .40, .48, .56, .60, .57)], [.10, .165, .185, .178, .160, .158, .172, .150, .10], SHELL, bone, 16); m.t([arc(e) for e in (.52, .60, .68, .78, .88, .96, 1.03)], [.125, .132, .122, .098, .066, .034, .004], SPINE, bone, 12, wear=.9)
+            for q in range(3): spike(m, arc(.16 + .15 * q) + o * .15, o - v * .3, .22 - .04 * q, .045, bone, SPINE, .2, 7)
+            # Knee cap: hides the dark ball from outside and from above.
+            k = g(f"b{i}_{n}", 1); d = unit(o + A3(0, 0, .9)); x = unit(np.cross(d, v)); m.fuse(lambda K: [K.ellipsoid(k + d * .07 + x * e * .10, (.20, .22, .17), "x", "root", 14, frame=np.stack([x, np.cross(d, x), d])) for e in (-1, 0, 1)], SHELL, f"b{i}_{n}", .055, 2, (.03, .16), .5, ratio=.34)
+            for e in (-1, 0, 1): spike(m, k + d * .21 + x * e * .13, d + x * e * .5, .30 if e == 0 else .20, .06, f"b{i}_{n}")
     # What the plate hides: a soft back, ribbed, with the heart of light behind it.
     P, f, N, h = geo["lid"]; bulge = .13 + .035 * np.sin(P[:, 1] * 17) + .02 * np.sin(P[:, 0] * 9 + 1) * np.sin(P[:, 1] * 6); I = P - N * bulge[:, None]; E_ = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
     for _ in range(9): sm = np.zeros_like(I); cn = np.zeros(len(I)); np.add.at(sm, E_[:, 0], I[E_[:, 1]]); np.add.at(sm, E_[:, 1], I[E_[:, 0]]); np.add.at(cn, E_[:, 0], 1); np.add.at(cn, E_[:, 1], 1); I = .45 * I + .55 * sm / cn[:, None]
@@ -185,7 +190,7 @@ def model():
             got.append(P[i]); L = rng.uniform(*Lr); spike(m, P[i] - N[i] * .03, N[i] + A3(0, 0, .15), L, L * .20, bone, n=9)
     out = lambda p, n: n[2] > -.35
     thorns("body", "body", 34, .27, (.22, .42), out); thorns("lid", "lid", 26, .27, (.20, .46), out)
-    for n in "lr": thorns(f"upper_{n}", f"upper_{n}", 16, .26, (.18, .34)); thorns(f"fore_{n}", f"fore_{n}", 10, .22, (.18, .32)); thorns(f"hand_{n}", f"hand_{n}", 16, .27, (.20, .40)); [(thorns(f"a{i}_{n}", f"a{i}_{n}", 6, .17, (.12, .22)), thorns(f"b{i}_{n}", f"b{i}_{n}", 5, .19, (.10, .19))) for i in range(4)]
+    for n in "lr": thorns(f"upper_{n}", f"upper_{n}", 16, .26, (.18, .34)); thorns(f"fore_{n}", f"fore_{n}", 10, .22, (.18, .32)); thorns(f"hand_{n}", f"hand_{n}", 12, .27, (.20, .40)); [(thorns(f"a{i}_{n}", f"a{i}_{n}", 4, .17, (.12, .22)), thorns(f"b{i}_{n}", f"b{i}_{n}", 3, .19, (.10, .19))) for i in range(4)]
     # Barnacles, in families.
     for part, bone, k in (("body", "body", 9), ("lid", "lid", 6), ("upper_l", "upper_l", 3), ("hand_l", "hand_l", 4), ("hand_r", "hand_r", 3), ("fore_r", "fore_r", 2), ("upper_r", "upper_r", 3)):
         P, f, N, h = geo[part]
@@ -220,7 +225,7 @@ def jaws(m, n):
     o, u, sd, up, L = JAW[n]; fat = 1.18 if n == "l" else .94
     for g, bone in ((1, f"finger_{n}"), (-1, f"hand_{n}")):
         mid = lambda t: o + u * (L * t - .10) + up * g * ((.25 * (1 - t) + .27 * S(PI * t ** .85)) * (1. if g > 0 else .92)); th = lambda t: (.30 * (1 - t) ** .62 + .03) * fat; Q = np.linspace(0, .97, 15)
-        m.fuse(lambda k: [k.ellipsoid(mid(t), (th(t) * 1.02 + .05, th(t) * .78, th(t)), "x", "root", 18, frame=np.stack([unit(mid(t + .02) - mid(t - .02)), sd, np.cross(unit(mid(t + .02) - mid(t - .02)), sd)])) for t in Q], SHELL, bone, .034, 3, (.030, .20), .55, ratio=.55)
+        m.fuse(lambda k: [k.ellipsoid(mid(t), (th(t) * 1.02 + .05, th(t) * .78, th(t)), "x", "root", 18, frame=np.stack([unit(mid(t + .02) - mid(t - .02)), sd, np.cross(unit(mid(t + .02) - mid(t - .02)), sd)])) for t in Q], SHELL, bone, .034, 3, (.030, .20), .55, ratio=.30)
         q = [mid(t) for t in np.linspace(.80, 1.06, 8)]; m.t(q, np.array([.165, .16, .145, .125, .10, .072, .04, .004]) * fat * 1.05, SPINE, bone, 14, wear=.9)
         k = 6 if n == "l" else 10
         for i in range(k):
@@ -270,7 +275,7 @@ CURL = {i: A3(.55 + .12 * (i in (1, 2)), -.25 + .42 * i, H - 1.35) for i in rang
 DEEP = -4.7
 def rig(R, bones):
     rot = lambda M: np.array(M.to_3x3())
-    def pose(body=(0, 0, 0), loc=(0, 0, 0), feet=None, arms=(REST, REST), snapp=(8, 8), eyes=((0, 0, 0), (0, 0, 0)), head=(0, 0, 0), jaw=0., lid=0., curl=0., sink=0.):
+    def pose(body=(0, 0, 0), loc=(0, 0, 0), feet=None, arms=(REST, REST), snapp=(8, 8), eyes=((0, 0, 0), (0, 0, 0)), head=(0, 0, 0), jaw=0., lid=0., curl=0., sink=0., dug=False):
         """arms: elbow, wrist and base of the fingers of the left claw, in the axes of the body; the right one is mirrored."""
         f = feet or (lambda n, i: (0, 0, 0)); p = {"body": (body, A3(*loc) + (0, 0, sink)), "head": (head, (0, 0, 0)), "jaw": ((jaw, 0, 0), (0, 0, 0)), "lid": ((lid, 0, 0), (0, 0, 0))}
         for k, (n, s) in enumerate(SIDE.items()): p[f"eye_{n}"] = (eyes[k], (0, 0, 0))
@@ -279,7 +284,10 @@ def rig(R, bones):
             o = {}; M = D["body"]; Rm = rot(M); yaw = math.radians(body[2]); Rz = np.array([[C(yaw), -S(yaw), 0], [S(yaw), C(yaw), 0], [0, 0, 1]])
             for k, (n, s) in enumerate(SIDE.items()):
                 a = np.array(M @ Vector(bones[f"upper_{n}"][1])); Q = [np.array(M @ Vector(arms[k][j:j + 3] * (s, 1, 1))) for j in (0, 3, 6)]
-                for q, L, b in zip(Q, LEN[n], ("upper", "fore", "hand")): e = a + unit(q - a) * L; o[f"{b}_{n}"] = R.swing(f"{b}_{n}", a, e); a = e
+                for q, L, b, zl in zip(Q, LEN[n], ("upper", "fore", "hand"), (.55, .62, .16)):
+                    d = unit(q - a); low = min(.95, (zl - a[2]) / (L + (JAW[n][4] if b == "hand" else 0)))
+                    if d[2] < low and not dug and sink > -.05: h = unit(d * (1, 1, 0)); d = h * math.sqrt(1 - low * low) + A3(0, 0, low)  # A claw lies on the ground, never under it.
+                    e = a + d * L; o[f"{b}_{n}"] = R.swing(f"{b}_{n}", a, e); a = e
                 h = Vector(bones[f"finger_{n}"][1]); o[f"finger_{n}"] = o[f"hand_{n}"] @ Matrix.Translation(h) @ Matrix.Rotation(math.radians(max(-3., snapp[k] - 4)), 4, Vector(JAW[n][2])) @ Matrix.Translation(-h)
             for n, i, foot, d in FEET:
                 s = SIDE[n]; hip = np.array(M @ Vector(HIP[n, i])); off = np.array(f(n, i), float); F = Rz @ foot + off + (loc[0], loc[1], sink); dd = Rz @ d; lift = min(max(off[2], 0), 1); J = F - dd * (.20 + .30 * lift) + A3(0, 0, .58 - .1 * lift); up = A3(0, 0, 1)
@@ -362,13 +370,14 @@ def rig(R, bones):
     bake("Rage", 3.2, rage)
     def geyser(t):
         """Plants both claws in the sand, pumps three times with its whole weight, then tears them out: the ground answers."""
-        dig = env(t, (0, 0), (.13, 1), (.40, 1), (.455, 0), (1, 0)); pump = dig * S(W2 * t * 9) * (.12 < t < .42); D = DOWN + A3(0, .1, -.15, 0, .05, -.30, 0, 0, -.45)
+        dig = env(t, (0, 0), (.13, 1), (.40, 1), (.455, 0), (1, 0)); pump = dig * S(W2 * t * 9) * (.12 < t < .42); D = DOWN + A3(0, .1, -.05, 0, .05, -.10, 0, 0, -.15)
         arm = env(t, (0, REST), (.12, D), (.41, D), (.47, UP), (.66, UP * .7 + REST * .3), (1, REST)) + A3(0, 0, .12 * pump, 0, 0, .10 * pump, 0, 0, 0)
-        return pose((env(t, (0, 0), (.13, 15), (.40, 19), (.47, -20), (.66, -12), (1, 0)), 2.5 * pump, 5 * pump), (0, env(t, (0, 0), (.13, -.25), (.40, -.32), (.47, .28), (1, 0)), env(t, (0, 0), (.13, -.30), (.40, -.42), (.47, .34), (.66, .15), (1, 0)) + .09 * pump), None, (arm, arm), (env(t, (0, 8), (.12, 0), (.42, 0), (.48, 42), (.7, 34), (1, 8)),) * 2, jaw=env(t, (0, 0), (.44, 0), (.5, 24), (.7, 14), (1, 0)))
+        return pose((env(t, (0, 0), (.13, 15), (.40, 19), (.47, -20), (.66, -12), (1, 0)), 2.5 * pump, 5 * pump), (0, env(t, (0, 0), (.13, -.25), (.40, -.32), (.47, .28), (1, 0)), env(t, (0, 0), (.13, -.30), (.40, -.42), (.47, .34), (.66, .15), (1, 0)) + .09 * pump), None, (arm, arm), (env(t, (0, 8), (.12, 0), (.42, 0), (.48, 42), (.7, 34), (1, 8)),) * 2, dug=t < .5, jaw=env(t, (0, 0), (.44, 0), (.5, 24), (.7, 14), (1, 0)))
     bake("Geyser", 2.1, geyser)
 
 COLK = {}
 VIEW = [("Idle", 0), ("Walk", .3), ("SweepL", .36), ("SweepL", .46), ("SweepL", .54), ("Pinch", .38), ("Pinch", .47), ("Slam", .38), ("Slam", .47), ("Spray", .44), ("Bury", .22), ("Emerge", .40), ("Emerge", .455), ("Intro", .53), ("Intro", .80), ("Rush", .5), ("Stab", .36), ("Stab", .47), ("Crush", .38), ("Crush", .47), ("HammerL", .40), ("HammerL", .47), ("Kick", .38), ("Kick", .47), ("Rage", .3), ("Rage", .7), ("Geyser", .30), ("Geyser", .48), ("Break", .4), ("IdleHurt", 0), ("Death", .3), ("Death", 1)]
+FILM = [(c, f) for c in "SweepL HammerR Pinch Slam Spray Rush Stab Crush Geyser Kick Rage Bury Emerge Walk Break Death".split() for f in ((0, .125, .25, .375, .5, .625, .75, .875) if c == "Walk" else (.14, .30, .41, .455, .50, .60, .75, .92))]
 if __name__ == "__main__":
     import time; a = sys.argv[sys.argv.index("--") + 1:]; view = "--view" in a; only = next((x[7:] for x in a if x.startswith("--anim=")), ""); t0 = time.time(); clear()
     if "--scan" in a: scan(); sys.exit()
@@ -384,9 +393,10 @@ if __name__ == "__main__":
         for i, (yaw, pit, c, sp) in enumerate(((-20, 12, (0, -1.2, 1.7), 2.6), (165, 40, (0, .7, 1.9), 3.4), (30, 25, (1.6, -2.6, 1.3), 3.4), (-90, 8, (-1.8, .6, 1.), 4.))): preview([ob], f"{OUT}close{i}.png", (1100, 900), ((yaw, pit),), c, sp, COLK)
     if "--noanim" in a: sys.exit()
     R = Rig(arm, bones); every = R.bake; k = [0]
+    if "--film" in a: a.append("--poses"); VIEW = FILM; bpy.ops.mesh.primitive_plane_add(size=11, location=(0, 0, -.01)); bpy.context.object.color = (.32, .30, .27, 1)
     def bake(name, dur, fn):
         if only not in name: return
         every(name, dur, fn); sc = bpy.context.scene
         for j, (p, f) in enumerate(VIEW):
-            if "--poses" in a and name == "A_Karkinos_" + p: sc.frame_set(int(round(f * sc.frame_end))); sc.render.resolution_x, sc.render.resolution_y = 640, 480; cam = sc.camera; cam.data.ortho_scale = 10; y, q = math.radians(-38), math.radians(14); d = Vector((S(y) * C(q), -C(y) * C(q), S(q))); cam.location = Vector((0, -.8, 1.6)) + d * 16; cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); sc.render.filepath = f"{OUT}pose_{j:02d}.png"; bpy.ops.render.render(write_still=True)
+            if "--poses" in a and name == "A_Karkinos_" + p: sc.frame_set(int(round(f * sc.frame_end))); sc.render.resolution_x, sc.render.resolution_y = 640, 480; cam = sc.camera; cam.data.ortho_scale = 11.5 if "--film" in a else 10; y, q = math.radians(-38), math.radians(14); d = Vector((S(y) * C(q), -C(y) * C(q), S(q))); cam.location = Vector((0, -.8, 1.6)) + d * 16; cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); sc.render.filepath = f"{OUT}pose_{j:02d}.png"; bpy.ops.render.render(write_still=True)
     R.bake = bake; rig(R, bones); print(f"@@ animated {time.time() - t0:.0f}s", flush=True)

@@ -111,12 +111,12 @@ def Roi():
     k = Carved("GisantRoi"); k.q = 2.6; T = k.torso_loft(chest=1.06, waist=1.06); w = k.CW; j = k.b.j
     k.undersuit((["Stone"], lambda V: np.where((np.linalg.norm(V * np.where(V[:, :1] < 0, -1, 1) ** A(1, 0, 0) - j["hand_l"], axis=1) < .070) | (np.abs(V[:, 0]) > j["hand_l"][0]) | (V[:, 2] > 1.530), -1, 0)), .004, wrinkle=.0016); k.gloves("Stone", .085, voxel=.0036, seam=False)
     crack = [(-.142, -.15, 1.215), (-.105, -.19, 1.245), (-.082, -.20, 1.300), (-.030, -.21, 1.312), (-.004, -.21, 1.356), (.052, -.20, 1.372), (.080, -.19, 1.420)]
-    k.q = 4.2; k.cuirass(T, flutes=False, scar_at=crack, keel=.020, mat="Stone", trim="Stone2", band=.016, shoulder=True, plackart=True)
+    k.q = 4.9; k.cuirass(T, flutes=False, scar_at=crack, keel=.020, mat="Stone", trim="Stone2", band=.016, shoulder=True, plackart=True)
     # Breeches of the scan, closed below by the shadow between the legs.
     zs = np.linspace(1.030, .548, 110); G = wrap("gisant_roi", zs, lambda z: .025, .015, back=.92, cap=lambda th, z: .262 / np.maximum(np.abs(np.sin(th)), .05)); lo = G[:, -1:]; c = A(0, 0, .60); inner = [lo + (c - lo) * [q, q, 0] + UP * h for q, h in ((.06, -.006), (.16, -.004), (.30, .010), (.48, .034))]; hi = G[:, :1]; G = np.concatenate([hi + (A(0, 0, 1.03) - hi) * [q, q, 0] + UP * h for q, h in ((.42, .040), (.26, .034), (.10, .014))] + [G] + inner, 1); G[..., 1] = G[..., 1] * .82 - .006
     k.sheet(surf(G[:-1], True), "Stone", k.skirtw(.80, .98, .58), closed=True, edges="", roll=0, back=None, size=.0065, out=(0, 0, .85), tag="hose", dents=0)
     k.belt(k.bvh([p for p in k.P if p["tag"] == "hose"]), .996, width=.044, mat="Stone2", w="pelvis", off=.006, thick=.007, stitch=None, buckle=False)
-    k.q = 4.; k.legs(mat="Stone", trim="Stone2", cuisse=False, flutes=False, straps=False); k.sabatons(mat="Stone", trim="Stone2"); k.pauldron(1.20, "Stone", "Stone2", n=4, flutes=False, side="l", crack=[(.30, .12), (.42, .34), (.40, .55), (.56, .80)]); k.pauldron(1.04, "Stone", "Stone2", n=3, flutes=False, side="r"); k.arms("Stone", "Stone2", flutes=False); k.q = 2.6
+    k.q = 4.6; k.legs(mat="Stone", trim="Stone2", cuisse=False, flutes=False, straps=False); k.sabatons(mat="Stone", trim="Stone2"); k.pauldron(1.20, "Stone", "Stone2", n=4, flutes=False, side="l", crack=[(.30, .12), (.42, .34), (.40, .55), (.56, .80)]); k.pauldron(1.04, "Stone", "Stone2", n=3, flutes=False, side="r"); k.arms("Stone", "Stone2", flutes=False); k.q = 2.6
     F = k.fore; q0 = len(k.P); ragged_ring(k, F, .93, {"lowerarm_l": 1}, {"lowerarm_l": .3, "hand_l": .7}, .0075, .016, 4, 5); k.mirror(q0)
     # Head, crown and collar.
     H = kinghead((0, -.012, 1.712), .80); k.sheet(surf(H[:-1], True), "Stone", "head", closed=True, edges="", roll=0, back=None, size=.0016, out=(0, 0, 1.71), dents=0, tag="face"); face_ = k.P[-1]

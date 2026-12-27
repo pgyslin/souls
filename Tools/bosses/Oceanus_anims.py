@@ -48,7 +48,71 @@ C = {
     (.24, dict(p=(0, 3, -30), s=(0, 38, 0), L=(-32, 36, -52))), (.31, dict(p=(0, -1, -10), pr=(0, 2, 0), s=(-6, 2, 0), h=(0, -10, 0), L=(-34, 36, 16), LB=(0, .2, .97), LE=(.2, 1, 0))), (.42, dict(p=(0, 2, -20), s=(0, 22, 0), L=(-34, 38, -26), LB=(.1, .7, -.6))),
     (.50, dict(p=(0, -1, -10), s=(-8, 0, 0), L=(-32, 38, 20), LB=(0, .2, .97))), (.61, dict(p=(0, 2, -20), s=(0, 22, 0), L=(-34, 38, -26), LB=(.1, .7, -.6))), (.69, dict(p=(0, -2, -7), s=(-8, -8, 0), h=(0, -14, 0), L=(-34, 32, 34), LB=(0, .1, 1))), (.84, dict(s=(0, 6, 0), L=(-34, 26, 0))), END], fingers=("fist", "open")),
 }
+
+SIDE = dict(p=(-5, 9, -16), pr=(-38, 6, 0), s=(-46, 12, 4), h=(40, 0, 0), two=1, R=(-26, 32, -10), RB=(-.95, .10, .10), RE=(-.1, -1, 0), fr=(20, -22, 0, 24, 14), fl=(-18, 30, 0, -10, 0))   # Where the sweep leaves him.
+KNEE = dict(DEEP, p=(2, -6, -49), s=(0, 26, 0), h=(0, 18, 0), two=0)
+PLANTED = dict(R=(24, 40, -4), RB=(0, .04, 1), RE=(0, 1, 0), er=(.9, -.2, -.4))   # The mast stands before him and carries him.
+C.update({
+ # The mast comes back from the left: shorter, and lower than the first blow.
+ "Oceanus_Back": Clip([(0, SIDE), (.20, dict(p=(-6, 2, -20), pr=(-46, 10, 0), s=(-52, 18, 6), h=(56, 0, 0), R=(-30, 20, -14), RB=(-.90, -.40, .05), RE=(.4, -.9, 0))), (.33, dict(p=(-6, 0, -22), pr=(-50, 12, 0), s=(-56, 20, 8), R=(-30, 14, -16), RB=(-.80, -.58, .05))),
+    (.39, dict(p=(-3, 6, -22), pr=(-18, 12, 0), s=(-20, 20, 4), h=(20, 0, 0), R=(-10, 42, -20), RB=(-.55, .85, -.08), RE=(-.85, -.5, 0))),
+    (.45, dict(p=(2, 12, -20), pr=(12, 10, 0), s=(20, 16, 0), h=(-8, 0, 0), R=(22, 46, -20), RB=(.25, .97, -.08), RE=(-.97, .25, 0), fr=(21, 18, 0, 22, 0), fl=(-18, 2, 0, -14, 12))),
+    (.56, dict(p=(4, 9, -15), pr=(32, 6, 0), s=(40, 8, -4), h=(-30, 0, 0), R=(42, 12, -8), RB=(.97, -.20, .10), RE=(.2, 1, 0))), (.74, dict(p=(4, 5, -14), pr=(28, 6, 0), s=(34, 12, -4), h=(-20, 0, 0))), END], base=HOLD2),
+ # The right knee goes up, the foot comes down: all the ground around him shakes. Against those who stay behind his legs.
+ "Oceanus_Stomp": Clip([(0, dict(REST)), (.14, dict(p=(-6, -1, -14), pr=(-6, 6, 2), s=(-8, 16, 3), h=(-16, 14, 0), **PLANTED)),
+    (.30, dict(p=(-11, -2, -3), pr=(-10, -8, 7), s=(-10, -4, 0), h=(-22, 16, 0), fr=(20, 22, 44, 14, 6), fl=(-15, 6, 0, -18, 0), L=(-46, 8, 8), LB=(-.6, .2, .7), LE=(-.3, .8, .5))),
+    (.40, dict(p=(-12, -3, -1), pr=(-10, -10, 8), s=(-10, -8, 0), fr=(21, 24, 50, 14, 8))),
+    (.45, dict(p=(4, 2, -26), pr=(4, 14, -4), s=(4, 26, -4), h=(0, 0, 0), fr=(22, 14, 0, 20, 0), R=(26, 40, 2), L=(-40, 22, -30), LB=(-.2, .6, -.6), LE=(-.5, .7, .4))),
+    (.52, dict(p=(4, 2, -30), s=(4, 32, -5))), (.72, dict(p=(3, 1, -26), s=(4, 28, -4))), (.86, dict(p=(1, 0, -14), s=(6, 18, 0), fr=(22, 14, 0, 20, 0), L=(-36, 16, -34))), END]),
+ # Half his life is gone: the stitches of his chest give way, he breaks down on the mast, then calls the whole sea.
+ "Oceanus_Turn": Clip([(0, dict(REST)), (.07, dict(p=(-2, -10, -10), pr=(-10, -8, 0), s=(-16, -18, 5), h=(10, -18, 0), L=(-12, 24, -2), LB=(.7, .5, .4), LE=(-.2, .6, .8), R=(38, 20, -10), fr=(20, -26, 0, 30, 6))),
+    (.20, dict(KNEE, p=(2, -4, -40), s=(-8, 36, 6), h=(4, 34, 0), L=(-8, 22, -10), LB=(.8, .4, .3), LE=(-.2, .6, .8), R=(22, 38, 2))), (.28, dict(p=(2, -4, -48), s=(-8, 42, 7))), (.40, dict(p=(2, -4, -47), s=(-10, 38, 7), h=(4, 28, 0))), (.46, dict(p=(2, -4, -49), s=(-6, 42, 5), h=(0, 34, 0))),
+    (.55, dict(p=(0, 0, -20), pr=(0, 10, 0), s=(0, 18, 0), h=(0, 0, 0), R=(34, 30, 8), RB=(.1, .1, 1), RE=(.2, .9, 0), L=(-34, 28, 0), LB=(-.3, .4, .8), LE=(-.2, .8, .4), **W)),
+    (.60, dict(p=(0, -4, -2), pr=(0, -10, 0), s=(0, -26, 0), h=(0, -26, 0), R=(46, 8, 34), RB=(.45, -.05, .9), RE=(.3, .9, 0), L=(-48, 6, 32), LB=(-.5, -.1, .85), LE=(-.1, .9, .2), el=(-1, -.2, -.3))),
+    (.68, dict(p=(1, -5, -1), s=(3, -28, 0), h=(4, -28, 0))), (.76, dict(p=(-1, -5, -2), s=(-3, -27, 0), h=(-4, -27, 0))), (.86, dict(p=(0, 0, -11), s=(4, 8, 0), h=(0, -4, 0), R=(40, 18, -10), RB=(.2, .1, .97), L=(-40, 14, -20), LB=(0, .4, .8), LE=(.2, .8, -.2))), END], fingers=("fist", "open")),
+ # The guard gives way: he falls on one knee and holds on to the mast.
+ "Oceanus_Kneel": Clip([(0, dict(REST)), (.10, dict(p=(-2, -13, -9), pr=(-12, -10, 0), s=(-22, -20, 6), h=(14, -18, 0), R=(44, 6, -8), RB=(.35, .1, .9), L=(-44, -2, 10), LB=(-.6, .2, .7), LE=(-.2, .8, .4), fr=(20, -30, 0, 30, 8))),
+    (.28, dict(KNEE, p=(2, -4, -46), s=(-4, 34, 4), h=(0, 26, 0), L=(-24, 32, -44))), (.36, dict(p=(2, -4, -51), s=(-4, 40, 5))), (.58, dict(p=(2, -5, -49), s=(-2, 34, 3), h=(0, 12, 0))), (.70, dict(p=(2, -5, -50), s=(-2, 36, 3))), (.86, dict(p=(1, -1, -24), pr=(3, 14, 0), s=(2, 26, 0), h=(0, 6, 0), fr=(20, -24, 0, 26, 24), R=(28, 34, -14), L=(-28, 22, -40))), END], fingers=("fist", "open")),
+ "Oceanus_Stagger": Clip([(0, dict(REST)), (.20, dict(p=(-3, -9, -10), pr=(-10, -4, 0), s=(-20, -12, 6), h=(14, -14, 0), R=(40, 14, -18), L=(-42, 4, -8), fr=(21, -24, 0, 30, 6))), (.50, dict(p=(-1, -6, -15), s=(-6, 20, 4), h=(4, 12, 0))), END]),
+ # He goes to his knees, looks up once, and falls on his face: the wreck on his back stays upright over him like a grave.
+ "Oceanus_Death": Clip([(0, dict(REST)), (.07, dict(p=(-2, -11, -9), pr=(-10, -10, 0), s=(-18, -20, 6), h=(10, -20, 0), L=(-12, 24, 0), LB=(.7, .5, .4), LE=(-.2, .6, .8), R=(40, 16, -8), fr=(20, -28, 0, 30, 8))),
+    (.20, dict(KNEE, p=(2, -4, -45), s=(-4, 36, 5), h=(0, 30, 0), R=(22, 40, 0))), (.27, dict(p=(2, -4, -51), s=(-4, 40, 5))), (.42, dict(p=(2, -3, -49), s=(0, 14, 0), h=(0, -26, 0), L=(-24, 36, -30), LB=(0, .7, .5), LE=(0, -.5, .8))), (.52, dict(p=(2, -2, -49), s=(0, 12, 0), h=(0, -28, 0))),
+    (.60, dict(p=(2, 14, -52), pr=(4, 34, 0), s=(4, 34, 0), h=(0, 10, 0), R=(36, 34, -14), RB=(.45, .5, .7), RE=(.2, .8, -.5), L=(-32, 34, -26), LB=(-.2, .9, -.3), LE=(0, .3, .95), fl=(-18, 6, 6, -14, 50))),
+    (.68, dict(p=(2, 42, -76), pr=(4, 82, 0), s=(4, 3, 0), h=(20, -10, 0), R=(44, 22, -8), RB=(.62, .78, .02), RE=(.75, -.6, 0), er=(.8, .1, .5), L=(-40, 26, -8), LB=(-.4, .9, 0), LE=(0, 0, 1), el=(-.8, .1, .5), fr=(17, -38, 3, 14, 78), fl=(-18, -32, 3, -16, 78))),
+    (.73, dict(p=(2, 43, -73), s=(4, 0, 0))), (.78, dict(p=(2, 43, -77), s=(4, 4, 0), h=(24, -4, 0))), (1, dict(p=(2, 43, -77), s=(4, 5, 0), h=(26, 0, 0)))], length=4.2, fingers=("fist", "open")),
+})
+
+def gait(way, stride, length, lift, low, lean, n=24):
+    """A colossus wades: one foot flat while it carries, at the exact speed of the ground, the whole weight over it."""
+    ks = []; w = np.array(way, float)
+    def foot(q):
+        q = q % 1
+        if q < .54: a = .5 - q / .54; up = 0; heel = 20 * max(0, (q - .42) / .12)
+        else: x = (q - .54) / .46; e = x * x * (3 - 2 * x); a = -.5 + e; up = lift * np.sin(np.pi * x); heel = (20 * (1 - x) ** 1.5 + 8 * np.sin(np.pi * x)) * (1 if w[1] > 0 else .5)
+        return a * stride * w, up, heel
+    for i in range(n + 1):
+        q = i / n; (a, u, h), (b, v, g) = foot(q + .27), foot(q + .77); c, s = np.cos(2 * np.pi * q), np.sin(2 * np.pi * q)
+        ks.append((q, dict(REST, p=(4.6 * c, 1, low + 2.2 * np.cos(4 * np.pi * q)), pr=(7 * s * w[1], lean, -3 * c), s=(8 - 13 * s * w[1], lean + 8, 4 * c), h=(-6 + 5 * s * w[1], -lean * .8 - 4, 0),
+            fr=(17 + a[0], -1 + a[1], u, 22, h), fl=(-17 + b[0], 1 + b[1], v, -18, g), R=(35, 22 - 7 * s, -26 + 1.5 * c), RB=(.10 - .03 * s, .30 - .12 * s, .95), L=(-36 - 2 * c, 14 + 12 * s, -36 + 2 * abs(s)))))
+    return Clip(ks, length, True)
+# The foot is flat for .54 of the cycle: speed = stride / (.54 * length).
+WALK, JOG = 60 / (.54 * 1.45), 86 / (.54 * 1.02)
+for d_, w_ in dict(F=(0, 1), B=(0, -1), L=(-1, 0), R=(1, 0)).items(): C["Oceanus_Walk" + d_] = gait(w_, 60, 1.45, 11, -11, 5 if d_ == "F" else 1); C["Oceanus_Jog" + d_] = gait(w_, 86, 1.02, 17, -16, 13 if d_ == "F" else 3)
+
+def planted(c):
+    """A foot never slides: when a pose moves it, it is lifted and set down again."""
+    for n in ("fr", "fl"):
+        v = np.array([np.atleast_1d(np.array(k[n], float)) for k in c.k]); T = c.t
+        def f(t, v=v, T=T):
+            i = int(np.clip(np.searchsorted(T, t, "right") - 1, 0, len(T) - 2)); x = float(np.clip((t - T[i]) / (T[i + 1] - T[i]), 0, 1)); d = np.linalg.norm(v[i + 1][:2] - v[i][:2])
+            e = x * x * (3 - 2 * x); r = v[i] + (v[i + 1] - v[i]) * e
+            if d > 3 and max(v[i][2], v[i + 1][2]) < 5: r = r + np.array([0, 0, min(9, d * .45) * np.sin(np.pi * x), 0, 8 * np.sin(np.pi * x)])
+            return r
+        c.f[n] = f
+for n_, c_ in C.items():
+    if not c_.loop: planted(c_)
 if __name__ == "__main__":
-    bake_set("Oceanus", C)
+    print("speeds", round(WALK), round(JOG)); bake_set("Oceanus", C)
     for n, c in C.items(): CLIPS[n] = c
-    preview([n for n in C if "Idle" not in n], (0, .15, .33, .45, .56, .75, .95), "Saved/Agents/Oceanus/clips.png")
+    T = (0, .2, .5, .6, .64, .68, .78, .95)
+    preview(["Oceanus_" + n for n in ("Death", "Stagger")], T, "Saved/Agents/Oceanus/clips.png")

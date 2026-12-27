@@ -33,7 +33,7 @@ namespace
 
 	void KarkDust(const UObject* W, const FVector& Low, float Radius, int32 Count, float Up = 90.f, float Alpha = 0.55f)
 	{
-		Lib::Emit(W, { .Frame = Sp::SmokeA, .Count = Count, .At = Low + FVector(0, 0, 20), .Circle = Radius * 0.35f, .Speed0 = Radius * 0.4f, .Speed1 = Radius * 1.3f, .Up = Up, .Life0 = 0.7f, .Life1 = 1.7f, .Size0 = 60.f + Radius * 0.15f, .Size1 = 130.f + Radius * 0.4f, .Drag = 2.5f, .Spin = 30.f, .Alpha = Alpha, .White = 0.f, .Color = KarkPale, .End = KarkSand, .bSmoke = true });
+		Lib::Emit(W, { .Frame = Sp::SmokeA, .Count = Count, .At = Low + FVector(0, 0, 20), .Circle = Radius * 0.35f, .Speed0 = Radius * 0.4f, .Speed1 = Radius * 1.3f, .Up = Up, .Life0 = 0.7f, .Life1 = 1.7f, .Size0 = 60.f + Radius * 0.15f, .Size1 = 130.f + Radius * 0.4f, .Drag = 2.5f, .Spin = 30.f, .Alpha = Alpha, .Color = KarkPale, .End = KarkSand, .bSmoke = true });
 	}
 	/** KarkSand and stones thrown up, which fall back. */
 	void KarkRocks(const UObject* W, const FVector& Low, float Radius, int32 Count, float Speed)
@@ -149,7 +149,7 @@ void ASutureKarkGeyser::Tick(float Dt)
 	}
 	bDone = true;
 	KarkBurst(this, At, Radius, 0.8f);
-	Lib::Emit(this, { .Frame = Sp::SmokeB, .Count = 16, .At = At, .Box = FVector(40, 40, 0), .Dir = FVector::UpVector, .Cone = 7.f, .Speed0 = 500.f, .Speed1 = 1500.f, .Life0 = 0.5f, .Life1 = 1.1f, .Size0 = 70.f, .Size1 = 210.f, .Gravity = 900.f, .Drag = 1.2f, .Alpha = 0.7f, .White = 0.f, .Color = KarkPale, .End = KarkSand, .bSmoke = true });
+	Lib::Emit(this, { .Frame = Sp::SmokeB, .Count = 16, .At = At, .Box = FVector(40, 40, 0), .Dir = FVector::UpVector, .Cone = 7.f, .Speed0 = 500.f, .Speed1 = 1500.f, .Life0 = 0.5f, .Life1 = 1.1f, .Size0 = 70.f, .Size1 = 210.f, .Gravity = 900.f, .Drag = 1.2f, .Alpha = 0.7f, .Color = KarkPale, .End = KarkSand, .bSmoke = true });
 	Lib::Sound(this, "Karkinos_Geyser", At, 0.9f, FMath::FRandRange(0.9f, 1.1f));
 	Lib::Shake(this, At, 0.3f, 900.f);
 	if (HasAuthority())
@@ -210,7 +210,7 @@ int32 USutureBossKarkinos::ClawInTheWay(const FVector& From) const
 	auto Flat = [](FVector V) { V.Z = 0.f; return V; };
 	const FVector A = Flat(From), Heart = Flat(B->GetActorLocation());
 	int32 Best = -1;
-	float Nearest = 80.f;
+	float Nearest = 55.f;
 	for (int32 i = 0; i < 2; ++i)
 	{
 		FVector Low, High;
@@ -238,7 +238,6 @@ void USutureBossKarkinos::OnHit(FSutureHit& Hit)
 	if (Dig != EKarkDig::Above) { Hit.Damage = Hit.Poise = Hit.Knockback = 0.f; return; }
 	const float Now = GetWorld()->GetTimeSeconds();
 	const float Raw = Hit.Damage;
-	if (B->GetLocalAction().Attack == "Kark_15") { Hit.Damage *= 0.3f; Hit.Poise = 0.f; return; }
 	const int32 Side = ClawInTheWay(Hit.Origin);
 	if (Now < OpenUntil) Hit.Damage *= 1.3f;
 	if (Side >= 0)
@@ -314,65 +313,20 @@ void USutureBossKarkinos::Drop(AActor* Piece) { if (Piece) Pieces.Add(Piece); }
 
 void USutureBossKarkinos::OnPhase(int32 Phase)
 {
-	if (Phase < 2 || bSecond) return;
-	bSecond = true;
-	RageTime = 0.f;
-	// The server plays the scene; the shell bursts at the blow of its clip, on every machine.
-	bRage = Boss()->HasAuthority();
-	if (bRage) HeldUntil = GetWorld()->GetTimeSeconds() + 1.f;
-}
-
-void USutureBossKarkinos::OpenShell()
-{
-	if (bOpen) return;
+	if (Phase < 2 || bOpen) return;
 	bOpen = true;
 	ASutureEnemy* B = Boss();
 	USkeletalMeshComponent* M = B->GetMesh();
 	const FVector At = M->DoesSocketExist(TEXT("lid")) ? M->GetSocketLocation(TEXT("lid")) : B->GetActorLocation() + FVector(0, 0, 100);
 	M->HideBoneByName(TEXT("lid"), PBO_None);
-	if (B->HasAuthority()) NextDig = GetWorld()->GetTimeSeconds() + 6.f;
+	if (B->HasAuthority()) { NextDig = GetWorld()->GetTimeSeconds() + 5.f; HeldUntil = GetWorld()->GetTimeSeconds() + 1.f; }
 	if (!Lib::CanShow(this)) return;
 	Drop(ASutureKarkPiece::Throw(GetWorld(), TEXT("Lid"), FTransform(B->GetActorRotation() + FRotator(0, -90, 0), At), B->GetActorForwardVector() * -480.f + FVector(0, 0, 780), 22.f));
 	Lib::Emit(this, { .Frame = Sp::Streak, .Count = 60, .At = At, .Speed0 = 200.f, .Speed1 = 1200.f, .Up = 300.f, .Life0 = 0.4f, .Life1 = 0.9f, .Size0 = 12.f, .Size1 = 3.f, .Gravity = 900.f, .Stretch = 0.03f, .Color = KarkGold });
 	KarkRocks(this, At, 150.f, 30, 900.f);
-	KarkDust(this, Ground(At), 420.f, 26, 60.f, 0.45f);
 	Lib::Sound(this, "Karkinos_Break", At, 1.f, 0.75f);
 	Lib::Sound(this, "Karkinos_Cry", At, 1.f);
-	Lib::Shake(this, At, 1.f, 2600.f);
-}
-
-/** Server: true when the target stands within an angle of the front. */
-bool USutureBossKarkinos::InFront(float Degrees) const
-{
-	const ASutureCharacter* T = Target();
-	if (!T) return false;
-	const FVector To = (T->GetActorLocation() - Boss()->GetActorLocation()).GetSafeNormal2D();
-	return FVector::DotProduct(To, Boss()->GetActorForwardVector()) > FMath::Cos(FMath::DegreesToRadians(Degrees));
-}
-
-/** Server: what the crab does by itself, outside of its pool: scene, second blows, back legs. */
-void USutureBossKarkinos::Follow()
-{
-	ASutureEnemy* B = Boss();
-	const float Now = GetWorld()->GetTimeSeconds();
-	const ASutureCharacter* T = Target();
-	if (B->IsBusy() || Dig != EKarkDig::Above) return;
-	if (bRage) { bRage = false; Next = NAME_None; B->StartAction(ESutureActionType::Attack, "Kark_15", B->GetActorRotation().Yaw); return; }
-	if (Now < HeldUntil || !T || !T->IsAlive()) return;
-	const float Far = FVector::Dist2D(T->GetActorLocation(), B->GetActorLocation());
-	if (!Next.IsNone())
-	{
-		const FName Then = Next;
-		Next = NAME_None;
-		const bool bCan = Then == "Kark_12" ? HasClaw(0) : Then == "Kark_13" ? HasClaw(1) : true;
-		if (bCan && Far < 760.f && InFront(80.f)) { B->Use(Then); return; }
-	}
-	// Somebody stays behind the open back.
-	if (Now > NextKick && Far < 470.f && !InFront(115.f))
-	{
-		NextKick = Now + (bOpen ? 5.f : 7.f);
-		B->StartAction(ESutureActionType::Attack, "Kark_14", B->GetActorRotation().Yaw);
-	}
+	Lib::Shake(this, At, 0.9f, 2600.f);
 }
 
 // Under the sand ------------------------------------------------------------------------------------
@@ -433,22 +387,22 @@ void USutureBossKarkinos::Hunt(float Dt)
 	Goal = Inside(Goal);
 	const FVector Way = FVector(Goal.X - Here.X, Goal.Y - Here.Y, 0.f);
 	const float Speed = (bOpen ? 760.f : 640.f) * FMath::Min(1.f, DigTime / 0.5f);
-	FVector Step = Inside(Here + Way.GetClampedToMaxSize(Speed * Dt));
-	Step.Z = Lib::Ground(this, FVector(Step.X, Step.Y, Here.Z - Half + 60.f)).Z + Half + 3.f;
+	FVector Next = Inside(Here + Way.GetClampedToMaxSize(Speed * Dt));
+	Next.Z = Ground(Next).Z + Half + 3.f;
 	// A step that would jump on a roof or into a hole is refused.
-	if (FMath::Abs(Step.Z - Here.Z) > 160.f) Step = Here;
-	B->SetActorLocationAndRotation(Step, FRotator(0.f, Way.Size2D() > 30.f ? FMath::FixedTurn(B->GetActorRotation().Yaw, Way.Rotation().Yaw, 260.f * Dt) : B->GetActorRotation().Yaw, 0.f), false, nullptr, ETeleportType::None);
+	if (FMath::Abs(Next.Z - Here.Z) > 160.f) Next = Here;
+	B->SetActorLocationAndRotation(Next, FRotator(0.f, Way.Size2D() > 30.f ? FMath::FixedTurn(B->GetActorRotation().Yaw, Way.Rotation().Yaw, 260.f * Dt) : B->GetActorRotation().Yaw, 0.f), false, nullptr, ETeleportType::None);
 	const float Longest = bOpen ? 3.2f : 4.f;
 	if ((DigTime > 1.5f && Way.Size2D() < 70.f) || DigTime > Longest || !T)
 	{
 		// Never come up inside a wall or a pillar: go on a little, but not for ever.
-		if (!IsFree(Step - FVector(0, 0, Half)) && DigTime < Longest + 2.f)
+		if (!IsFree(Next - FVector(0, 0, Half)) && DigTime < Longest + 2.f)
 		{
 			const ASutureArena* A = Arena();
-			if (A) B->SetActorLocation(Step + (A->GetActorLocation() - Step).GetSafeNormal2D() * 500.f * Dt);
+			if (A) B->SetActorLocation(Next + (A->GetActorLocation() - Next).GetSafeNormal2D() * 500.f * Dt);
 			return;
 		}
-		UE_LOG(LogSuture, Display, TEXT("[KARK] rises after %.1f s, %.0f cm from the centre, free %d"), DigTime, Arena() ? FVector::Dist2D(Step, Arena()->GetActorLocation()) : 0.f, IsFree(Step - FVector(0, 0, Half)));
+		UE_LOG(LogSuture, Display, TEXT("[KARK] rises after %.1f s, %.0f cm from the centre, free %d"), DigTime, Arena() ? FVector::Dist2D(Next, Arena()->GetActorLocation()) : 0.f, IsFree(Next - FVector(0, 0, Half)));
 		SetDig(EKarkDig::Rising);
 	}
 }
@@ -534,14 +488,10 @@ void USutureBossKarkinos::OnTick(float Dt)
 	UpdateBody(Dt);
 	UpdateMound(Dt);
 	DressStones();
-	// Whoever missed the scene still sees the open shell.
-	if (bSecond && !bOpen && (RageTime += Dt) > 5.f) OpenShell();
 	if (!B->HasAuthority() || !B->IsAlive()) return;
-	if (bTestDig && (LogTime -= Dt) < 0.f) { LogTime = 4.f; UE_LOG(LogSuture, Display, TEXT("[KARK] at %s, speed %.0f, solid %d"), *B->GetActorLocation().ToCompactString(), B->GetVelocity().Size2D(), bSolid); }
 	if (bReel)
 	{
 		bReel = false;
-		Next = NAME_None;
 		B->StartAction(ESutureActionType::GuardBreak, NAME_None, B->GetActorRotation().Yaw);
 	}
 	if (bGoDown)
@@ -553,7 +503,6 @@ void USutureBossKarkinos::OnTick(float Dt)
 		UE_LOG(LogSuture, Display, TEXT("[KARK] goes under, phase %d"), B->GetPhase());
 	}
 	if (Dig != EKarkDig::Above) Hunt(Dt);
-	else Follow();
 }
 
 // Attacks -------------------------------------------------------------------------------------------
@@ -561,9 +510,6 @@ void USutureBossKarkinos::OnTick(float Dt)
 bool USutureBossKarkinos::CanUse(FName Attack, const FSutureAttackRow& Row) const
 {
 	const bool bL = HasClaw(0), bR = HasClaw(1);
-	// Never three times the same blow, and never a blow that would need to spin around first.
-	if (Attack == Last && Times >= 2) return false;
-	if (Attack != "Kark_6" && Attack != "Kark_10" && !InFront(38.f)) return false;
 	if (Attack == "Kark_1") return bL;
 	if (Attack == "Kark_2") return bR;
 	if (Attack == "Kark_3") return bL && bR;
@@ -574,7 +520,7 @@ bool USutureBossKarkinos::CanUse(FName Attack, const FSutureAttackRow& Row) cons
 	return true;
 }
 
-bool USutureBossKarkinos::IsHeld() const { return bRage || Boss()->GetLocalAction().Attack == "Kark_14" || Boss()->GetLocalAction().Attack == "Kark_15" || Dig != EKarkDig::Above || GetWorld()->GetTimeSeconds() < HeldUntil; }
+bool USutureBossKarkinos::IsHeld() const { return Dig != EKarkDig::Above || GetWorld()->GetTimeSeconds() < HeldUntil; }
 
 float USutureBossKarkinos::PauseScale() const { return HasClaw(0) || HasClaw(1) ? 1.f : 0.8f; }
 
@@ -582,16 +528,6 @@ void USutureBossKarkinos::OnStrike(const FSutureAttackRow& Row)
 {
 	ASutureEnemy* B = Boss();
 	const bool bServer = B->HasAuthority();
-	if (bServer)
-	{
-		Times = Row.Id == Last ? Times + 1 : 1;
-		Last = Row.Id;
-		// A sweep calls the hammer of the other claw; later the whole body may fall after the hammer.
-		const float Luck = FMath::FRand();
-		if (Row.Id == "Kark_1" && Luck < (bOpen ? 0.75f : 0.5f)) Next = "Kark_13";
-		else if (Row.Id == "Kark_2" && Luck < (bOpen ? 0.75f : 0.5f)) Next = "Kark_12";
-		else if ((Row.Id == "Kark_12" || Row.Id == "Kark_13") && bOpen && Luck < 0.45f) Next = "Kark_10";
-	}
 	const FVector Low = Feet(), At = B->GetActorLocation(), Fwd = B->GetActorForwardVector();
 	if (Row.Id == "Kark_1" || Row.Id == "Kark_2")
 	{
@@ -611,23 +547,6 @@ void USutureBossKarkinos::OnStrike(const FSutureAttackRow& Row)
 		Lib::Shake(this, Mid, 0.8f, 1600.f);
 		if (bServer) HurtCircle(Mid, KarkSlamRadius, Row.Id);
 	}
-	else if (Row.Id == "Kark_12" || Row.Id == "Kark_13")
-	{
-		const FVector Mid = Ground(At + Fwd * 330.f + B->GetActorRightVector() * (Row.Id == "Kark_12" ? -80.f : 80.f));
-		KarkBurst(this, Mid, 215.f, 0.8f);
-		Lib::Sound(this, "Karkinos_Slam", Mid, 1.f, 1.15f);
-		Lib::Shake(this, Mid, 0.6f, 1400.f);
-		if (bServer) HurtCircle(Mid, 215.f, Row.Id);
-	}
-	else if (Row.Id == "Kark_14")
-	{
-		const FVector Mid = Ground(At - Fwd * 290.f);
-		KarkBurst(this, Mid, 250.f, 0.8f);
-		Lib::Sound(this, "Karkinos_Step", Mid, 1.f, 0.8f);
-		Lib::Shake(this, Mid, 0.5f, 1400.f);
-		if (bServer) HurtCircle(Mid, 250.f, Row.Id);
-	}
-	else if (Row.Id == "Kark_15") OpenShell();
 	else if (Row.Id == "Kark_5") Lib::Sound(this, "Karkinos_Spit", At, 1.f);
 	else if (Row.Id == "Kark_6")
 	{

@@ -1,0 +1,7 @@
+{
+ "SM_Osric_Maul": {
+  "folder": "/Game/Meshes/Weapons",
+  "nanite": true,
+  "collision": "none"
+ }
+}
