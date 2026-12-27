@@ -23,7 +23,7 @@
 
 using namespace SutureUI;
 
-static const TCHAR* const GSutureVersion = TEXT("0.2");
+static const TCHAR* const GSutureVersion = TEXT("0.3");
 
 // --- Introduction ----------------------------------------------------------
 
