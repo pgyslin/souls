@@ -78,10 +78,10 @@ def limb_seam(k, bone, t, r, w, n=11, mat="Soul"):
     def out(q, s): o = c + d * s; v = f[0] * math.cos(q) + f[1] * math.sin(q); h = tr.ray_cast(Vector(o + v * .16), Vector(-v), .16); return (A(*h[0]) if h[0] is not None else o + v * r), v
     k.tube(np.array([out(q, 0)[0] - out(q, 0)[1] * .0005 for q in np.linspace(0, 2 * PI, 31)[:-1]]), .0036, mat, w, 6, closed=True, glow=.7)
     for q in np.linspace(0, 2 * PI, n + 1)[:-1]: (p, v), (m, _), (s, _) = out(q, -.017), out(q, 0), out(q, .017); k.tube(curve([p - v * .003, p + v * .002, lerp(p, s, .5) + v * (.006 + max(0, (m - lerp(p, s, .5)) @ v)), s + v * .002, s - v * .003], 11), .0022, "Rivet", w, 7)
-def robew(k, sway=.80, top=.98, low=.50):
+def robew(k, sway=.95, top=1.0, low=.50):
     """Heavy robe: both legs push it together, the shins hardly lift it."""
     def f(V):
-        t = smooth(top, low, V[:, 2]) * sway; x = smooth(-.26, .26, V[:, 0]); c = smooth(.57, .30, V[:, 2]) * .30; W = np.zeros((len(V), len(k.gn))); g = k.gn.index
+        t = smooth(top, low, V[:, 2]) * sway; x = smooth(-.15, .15, V[:, 0]); c = smooth(.57, .30, V[:, 2]) * .30; W = np.zeros((len(V), len(k.gn))); g = k.gn.index
         for n, q in (("pelvis", 1 - t), ("thigh_l", t * x * (1 - c)), ("thigh_r", t * (1 - x) * (1 - c)), ("calf_l", t * x * c), ("calf_r", t * (1 - x) * c)): W[:, g(n)] = q
         return W
     return f

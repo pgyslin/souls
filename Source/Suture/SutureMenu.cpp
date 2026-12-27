@@ -23,7 +23,7 @@
 
 using namespace SutureUI;
 
-static const TCHAR* const GSutureVersion = TEXT("0.3");
+static const TCHAR* const GSutureVersion = TEXT("0.4");
 
 // --- Introduction ----------------------------------------------------------
 
@@ -518,7 +518,8 @@ private:
 		auto Block = [&](const FString& A, const FString& B) { I.Add(Words(A, Title(16), FLinearColor(1.f, 0.72f, 0.40f))); I.Add(SNew(SBox).Padding(FMargin(0, 0, 0, 12))[ Words(B, Body(15), Bone, 640.f) ]); };
 		Block(TEXT("Icônes"), TEXT("Lorc, Delapouite, Carl Olsen, DarkZaitzev et Sbed, game-icons.net, licence Creative Commons BY 3.0. Couleurs adaptées pour le jeu."));
 		Block(TEXT("Polices"), TEXT("Cinzel, par Natanael Gama. Alegreya Sans, par Juan Pablo del Peral. SIL Open Font License."));
-		Block(TEXT("Matières, rochers et plantes"), TEXT("Poly Haven, domaine public (CC0)."));
+		Block(TEXT("Matières, rochers et plantes"), TEXT("Poly Haven et ambientCG, domaine public (CC0)."));
+		Block(TEXT("Statues et corps de base"), TEXT("Statues numérisées : Three D Scans (threedscans.com). Corps de base : Blender, CC0."));
 		Block(TEXT("Musiques, voix et bruitages"), TEXT("Créés avec ElevenLabs."));
 		Block(TEXT("Moteur"), TEXT("Unreal Engine, Epic Games."));
 		I.Add(Btn(TEXT("Retour"), [this]() { Back(); }, -1, true, 0, FString(), 17, 340.f, TEXT("Back")));
